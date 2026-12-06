@@ -39,12 +39,14 @@ namespace OPTCGTrainer
         /// Scarica presto (una schermata del coach o Private si apre, una partita è finita), ma non più di una volta ogni 20 secondi.
         internal static void PullSoon()
         {
+            CoachRegional.PullSoon();
             if (Time.realtimeSinceStartup - lastPull >= PullGap) nextPull = 0;
         }
 
         /// A ogni fotogramma (Plugin.Update): poco lavoro, le richieste sono coroutine come quelle di Account.
         internal static void Tick()
         {
+            CoachRegional.Tick();
             if (!Account.Linked || unsupported) return;
             float now = Time.realtimeSinceStartup;
             var current = Account.Site + "|" + Account.LinkId;

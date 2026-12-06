@@ -61,14 +61,15 @@ namespace OPTCGTrainer
         {
             if (st == null) return "-";
             var ev = st.ev;
-            return string.Join("|", Coach.Key(st.today), st.total, st.games.Count, st.todayCount, st.todayTarget, st.rate, st.streak, st.bestStreak,
+            return string.Join("|", CoachStore.Version, Coach.Key(st.today), st.total, st.games.Count, st.todayCount, st.todayTarget, st.rate, st.streak, st.bestStreak,
                 st.all.wins, st.all.losses, st.warning, st.level, ev.id, ev.name, ev.goal, ev.start, ev.eventDate, ev.readyBy, ev.restDays.Count,
                 ev.format, ev.leader, ev.ladder, ev.queue, ev.privateGames, ev.solo);
         }
 
         internal static bool IsOpen => root != null && root.activeSelf;
         /// Si scrive il nome dell'evento: il sim non deve leggere i tasti.
-        internal static bool Typing => IsOpen && nameField != null && nameField.isFocused;
+        internal static bool Typing => IsOpen && ((nameField != null && nameField.isFocused)
+            || (bedtimeField != null && bedtimeField.isFocused));
 
         // ---- a ogni fotogramma (Plugin.Update), ma il lavoro vero una volta al secondo ----
 
@@ -83,16 +84,17 @@ namespace OPTCGTrainer
             if (IsOpen)
             {
                 // Esc chiude prima il menu a tendina aperto, poi la pagina
-                if (Input.GetKeyDown(KeyCode.Escape) && !TMP_DropdownOpen()) Close();
+                if (GameUi.InGame || (Input.GetKeyDown(KeyCode.Escape) && !TMP_DropdownOpen())) Close();
                 // dati nuovi (lo stato è cambiato davvero): Today e Stats si rifanno; il Setup no (perderebbe quello che stai scrivendo)
                 else
                 {
                     var _ = State;
-                    if (redraw || (tab != "setup" && pageVersion != version)) Rebuild();
+                    if (redraw || (tab == "regional" ? !Typing && regionalDrawn != CoachRegional.Version
+                        : tab != "setup" && pageVersion != version)) Rebuild();
                 }
             }
             bool home = host != null && host.go_Settings != null && host.go_Settings.activeInHierarchy && !ReplayRoom.Active;
-            bool inPrivate = host != null && host.go_IPAddress != null && host.go_IPAddress.activeInHierarchy
+            bool inPrivate = !GameUi.InGame && host != null && host.go_IPAddress != null && host.go_IPAddress.activeInHierarchy
                 && host.go_OPBounty != null && host.go_OPBounty.activeInHierarchy && !IsOpen
                 && Plugin.HideMultiplayerExtras.Value && !ReplayRoom.Active;
             // Refresh on the first frame of a page change. Keep polling event data at the usual rate.
@@ -115,16 +117,18 @@ namespace OPTCGTrainer
             // lo stato si ricalcola solo dove si vede (menu, Settings, Private): in partita il canvas del menu resta acceso, Settings no
             var st = (menuButton != null && host.go_Settings != null && host.go_Settings.activeInHierarchy) || (settingsButton != null && settingsButton.activeInHierarchy)
                 || (host.go_IPAddress != null && host.go_IPAddress.activeInHierarchy) ? State : state;
-            bool active = st != null;
+            var regionalPlan = CoachRegional.Plan;
 
             // il pulsante del menu segue Settings (Batsu accende e spegne i pulsanti del menu uno per uno) e c'è solo con un evento
             if (menuButton != null && host.go_Settings != null)
             {
-                bool show = active && home;
+                bool show = (st != null || Account.Linked) && home;
                 if (menuButton.activeSelf != show) menuButton.SetActive(show);
-                if (show) SetText(menuStatus, StatusLine(st));
+                if (show) SetText(menuStatus, regionalPlan != null ? Safe(Coach.Short((string)regionalPlan["name"], 25))
+                    : st != null ? StatusLine(st) : "Regional Coach");
             }
-            if (settingsStatus != null) SetText(settingsStatus, active ? StatusLine(st) : "Plan your games for a tournament");
+            if (settingsStatus != null) SetText(settingsStatus, regionalPlan != null ? Safe(Coach.Short((string)regionalPlan["name"], 25))
+                : st != null ? StatusLine(st) : "Plan your games for a tournament");
             UpdatePrivateBox(st, inPrivate);
         }
 
@@ -177,7 +181,7 @@ namespace OPTCGTrainer
 
         static GameObject CoachButton(GameObject template, Transform parent)
         {
-            var copy = Look.CloneButton(template, "OPTCGTrainerCoach", CoachLabel, Look.Blue, () => Open(State != null ? "today" : "setup"));
+            var copy = Look.CloneButton(template, "OPTCGTrainerCoach", CoachLabel, Look.Blue, () => Open(DefaultCoachTab));
             copy.transform.SetParent(parent, false);
             var text = copy.GetComponentInChildren<TMP_Text>(true);
             if (text != null)
@@ -264,17 +268,32 @@ namespace OPTCGTrainer
 
         static void UpdatePrivateBox(CoachState st, bool inPrivate)
         {
-            bool show = inPrivate && st != null && host.go_DeckSelector != null;
+            var plan = CoachRegional.Plan;
+            if (inPrivate && !privateWasOpen)
+            {
+                AdvanceMentalQuote();
+                if (Account.Linked) CoachSync.PullSoon();
+            }
+            privateWasOpen = inPrivate;
+            bool show = inPrivate && (st != null || plan != null) && host.go_DeckSelector != null;
             if (!show) { if (privateBox != null) privateBox.SetActive(false); return; }
-            if (privateBox == null || !privateBox.activeSelf) CoachSync.PullSoon(); // Private si è appena aperta
             if (privateBox == null)
             {
                 try { BuildPrivateBox(); }
                 catch (Exception e) { Plugin.Log.LogWarning("coach: riquadro in Private non fatto: " + e.Message); return; }
             }
             privateBox.SetActive(true);
-            if (privateDrawn != version) { privateDrawn = version; DrawPrivate((RectTransform)privateBox.transform, st); }
+            if (privateDrawn != version || privateRegionalDrawn != CoachRegional.Version)
+            {
+                privateDrawn = version;
+                privateRegionalDrawn = CoachRegional.Version;
+                var box = (RectTransform)privateBox.transform;
+                foreach (Transform child in box) UnityEngine.Object.Destroy(child.gameObject);
+                if (plan != null) DrawPrivateRegional(box, plan); else DrawPrivate(box, st);
+            }
         }
+
+        static bool privateWasOpen;
 
         static void BuildPrivateBox()
         {
@@ -290,7 +309,7 @@ namespace OPTCGTrainer
             rt.SetParent(canvas, false);
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0, 1);
-            rt.sizeDelta = new Vector2(428, 246);
+            rt.sizeDelta = new Vector2(428, 314);
             rt.localScale = new Vector3(k, k, 1);
             rt.anchoredPosition = topLeft + new Vector2(-67 * k, -92 * k);
             privateDrawn = -1;
@@ -298,11 +317,10 @@ namespace OPTCGTrainer
 
         static void DrawPrivate(RectTransform box, CoachState st)
         {
-            foreach (Transform child in box) UnityEngine.Object.Destroy(child.gameObject);
             const float X = -196, Y = -286; // le posizioni del disegno, spostate nel riquadro
-            var bg = CoachLook.Box(box, 0, 0, 428, 246, new Color(CoachLook.Panel.r, CoachLook.Panel.g, CoachLook.Panel.b, 0.94f), 6, true);
-            CoachLook.Frame(box, 0, 0, 428, 246, CoachLook.PanelLine, 2);
-            CoachLook.Hot(box, 0, 0, 428, 246, () => Open("today"));
+            var bg = CoachLook.Box(box, 0, 0, 428, 314, new Color(CoachLook.Panel.r, CoachLook.Panel.g, CoachLook.Panel.b, 0.94f), 6, true);
+            CoachLook.Frame(box, 0, 0, 428, 314, CoachLook.PanelLine, 2);
+            CoachLook.Hot(box, 0, 0, 428, 314, () => Open("today"));
             CoachLook.Caps(box, 220 + X, 304 + Y, 300, "TODAY · " + Safe(Coach.Short(st.ev.name, 18).ToUpperInvariant()), 14, TextAlignmentOptions.TopLeft, false);
             CoachLook.Write(box, 420 + X, 303 + Y, 184, 20, Days(st.daysToEvent) + (st.daysToEvent > 0 ? " left" : ""), 15, CoachLook.Label, false, TextAlignmentOptions.TopRight);
             CoachLook.Write(box, 218 + X, 318 + Y, 200, 70,
@@ -333,6 +351,8 @@ namespace OPTCGTrainer
             if (gone != null) CoachLook.Write(box, 220 + X, 504 + Y, 390, 20, $"Format {Safe(gone)} is no longer in OPTCGSim · change it in Setup ›", 14, CoachLook.Warn);
             else if (noResult > 0) CoachLook.Write(box, 220 + X, 504 + Y, 390, 20, $"{Coach.N(noResult, "game")} without a result · set it in Event Coach ›", 14, CoachLook.Gold);
             else CoachLook.Write(box, 220 + X, 504 + Y, 390, 20, $"Pass level {st.level} / {Coach.Levels} · open Event Coach ›", 14, CoachLook.Label);
+            CoachFeelings.DrawSequence(box, 24, 236, 380, st);
+            DrawPrivateQuote(box, 274);
             bg.transform.SetAsFirstSibling();
         }
 
@@ -401,15 +421,17 @@ namespace OPTCGTrainer
         /// Apre la pagina del coach su una scheda: today, stats, setup.
         internal static void Open(string which)
         {
+            if (GameUi.InGame) return;
             try
             {
                 dirty = true;
                 CoachSync.PullSoon(); // le partite segnate nell'estensione di Chrome: arrivano mentre guardi
-                if (State == null && which != "setup") which = "setup";
+                if (State == null && which != "setup" && which != "regional") which = "setup";
                 if (root == null) BuildRoot();
                 if (root == null) return;
                 tab = which;
                 if (which == "setup") ResetSetup();
+                if (which == "regional") ResetRegional();
                 ResetToday();
                 root.SetActive(true);
                 Rebuild();
@@ -420,6 +442,7 @@ namespace OPTCGTrainer
         internal static void Close()
         {
             if (nameField != null) nameField.DeactivateInputField();
+            if (bedtimeField != null) bedtimeField.DeactivateInputField();
             if (root != null) root.SetActive(false);
             privateDrawn = -1;
         }
@@ -459,13 +482,16 @@ namespace OPTCGTrainer
             redraw = false;
             var st = State;
             pageVersion = version;
+            regionalDrawn = CoachRegional.Version;
             // la pagina cambia scheda da sola (l'evento è finito in archivio): il Setup riparte da un evento nuovo, non dalla bozza vecchia
-            if (st == null && tab != "setup") { tab = "setup"; ResetSetup(); }
+            if (st == null && tab != "setup" && tab != "regional") { tab = "setup"; ResetSetup(); }
             else if (tab == "setup" && editing && CoachStore.Data.active == null) ResetSetup();
             foreach (Transform child in page) UnityEngine.Object.Destroy(child.gameObject);
+            bedtimeField = null;
             try
             {
-                if (tab == "setup") BuildSetup(page, st);
+                if (tab == "regional") BuildRegional(page);
+                else if (tab == "setup") BuildSetup(page, st);
                 else
                 {
                     // un formato che il sim non ha più si dice al posto del formato (le partite nuove non conterebbero)
@@ -478,6 +504,9 @@ namespace OPTCGTrainer
                 }
             }
             catch (Exception e) { Plugin.Log.LogError("coach: schermata " + tab + " non fatta: " + e); }
+            if (Account.Linked || tab == "regional")
+                CoachLook.Button(page, host.go_Settings, 1566, 20, 170, 45, tab == "regional" ? "Legacy Coach" : "Regional Coach",
+                    false, () => Open(tab == "regional" ? "today" : "regional"), 17);
             CoachLook.Button(page, host.go_SettingsBackButton, 813, 807, 294, 110, "Back", false, Close, 64);
         }
 

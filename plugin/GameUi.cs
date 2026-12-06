@@ -32,7 +32,7 @@ namespace OPTCGTrainer
         static GameplayLogicScript game;
         static float nextFind;
         static GameObject noteButton, focusButton, endBox, endButton, panel, coachStrip;
-        static RectTransform coachPane;   // dentro la striscia del coach: la riga e i tre tasti WON · LOST · DON'T COUNT
+        static RectTransform coachPane, feelingBox, feelingPane;
         static string coachDrawn;         // quello che la striscia mostra adesso (si rifà solo se cambia)
         static bool opponentFieldBroken;  // bOpponentConnectionLost non c'è più (versione nuova del sim): non si guarda
 
@@ -41,6 +41,8 @@ namespace OPTCGTrainer
         static TextMeshProUGUI endStatus, panelTitle, panelFooter;
         static TMP_InputField input;
         static int noteLine, noteTurn, generation = -1;
+        static MatchFile journalNote;
+        static string dismissedJournal;
         static bool openWhenReady, focusApplied, wasInGame;
         static float savedFlashUntil;
         static readonly Dictionary<GameObject, (float alpha, bool blocks, bool interactable, bool added)> hidden =
@@ -221,6 +223,12 @@ namespace OPTCGTrainer
             coachPane.sizeDelta = new Vector2(StripW, StripH);
             float k = bw * 1.3f * 0.86f / StripW; // la larghezza della striscia, nelle misure del riquadro
             coachPane.localScale = new Vector3(k, k, 1);
+            feelingBox = (RectTransform)new GameObject("OPTCGTrainerJournal", typeof(RectTransform), typeof(Image)).transform;
+            feelingBox.SetParent(box, false);
+            Frame(feelingBox.gameObject, frameTemplate);
+            feelingPane = CoachLook.At(feelingBox, "Journal choices", 0, 0, StripW, 148);
+            feelingPane.localScale = new Vector3(k, k, 1);
+            feelingBox.gameObject.SetActive(false);
             coachStrip.SetActive(false);
             endBox.SetActive(false);
         }
@@ -334,6 +342,8 @@ namespace OPTCGTrainer
         static void OpenPanel()
         {
             if (Match.ForGame(game) == null) return;
+            journalNote = null;
+            input.characterLimit = 1000;
             (noteLine, noteTurn) = Match.Now(game); // il momento della nota è adesso, anche se intanto la partita va avanti
             panelTitle.text = noteTurn > 0 ? $"Note · Turn {noteTurn}" : "Note";
             int count = Match.ForGame(game).notes.Count;
@@ -349,6 +359,13 @@ namespace OPTCGTrainer
         {
             if (panel == null || !panel.activeSelf) return;
             var text = input.text;
+            if (journalNote != null)
+            {
+                journalNote.coachNote = text.Trim();
+                CoachFeelings.Save(journalNote);
+                ClosePanel();
+                return;
+            }
             if (!string.IsNullOrWhiteSpace(text))
             {
                 Match.AddNote(game, noteLine, noteTurn, text);
@@ -359,9 +376,24 @@ namespace OPTCGTrainer
 
         static void ClosePanel()
         {
+            journalNote = null;
             if (panel == null) return;
             if (input != null) input.DeactivateInputField();
             panel.SetActive(false);
+        }
+
+        static void OpenJournalNote(MatchFile match)
+        {
+            if (!match.Finished || !endBox.activeInHierarchy) return;
+            journalNote = match;
+            panelTitle.text = "Game journal";
+            panelFooter.text = "Personal Event Coach note";
+            input.characterLimit = 1000;
+            input.SetTextWithoutNotify(match.coachNote ?? "");
+            panel.SetActive(true);
+            panel.transform.SetAsLastSibling();
+            input.Select();
+            input.ActivateInputField();
         }
 
         // ---- Focus mode ----
@@ -499,22 +531,44 @@ namespace OPTCGTrainer
         static void DrawCoach(MatchFile m)
         {
             var (line, g) = CoachUi.EndLine(m);
+            if (CoachRegional.Accepts(m)) line = CoachRegional.EndLabel(m);
             bool buttons = g != null && !g.added && (g.why == null || g.excluded);
             string lit = g == null ? "" : g.excluded ? "x" : g.result;
             // con la partita nel segno: una partita nuova con la stessa striscia rifà i tasti (se no i clic andrebbero a quella di prima)
-            string sign = line == null ? null : m.id + "|" + line + "|" + buttons + "|" + lit;
+            bool journal = line != null && dismissedJournal != m.id;
+            string sign = line == null ? null : m.id + "|" + line + "|" + buttons + "|" + lit + "|" + journal + "|" + m.coachMood + "|" + !string.IsNullOrEmpty(m.coachNote) + "|" + Screen.width + "x" + Screen.height;
             if (sign == coachDrawn) return;
             coachDrawn = sign;
             coachStrip.SetActive(line != null);
+            feelingBox.gameObject.SetActive(line != null);
             if (line == null) return;
             var strip = (RectTransform)coachStrip.transform;
-            float h = buttons ? StripH : StripLine;
-            Look.Place(strip, 0.07f, 0.98f, 0.86f, h * coachPane.localScale.y / ((RectTransform)endBox.transform).sizeDelta.y);
+            var box = (RectTransform)endBox.transform;
+            float scaleY = coachPane.localScale.y / box.sizeDelta.y;
+            Look.Place(strip, 0.07f, 0.98f, 0.86f, (buttons ? StripH : StripLine) * scaleY);
+            // The simulator reserves the right column for Watch/Rematch and other end-game actions.
+            var canvas = box.GetComponentInParent<Canvas>().rootCanvas;
+            var root = (RectTransform)canvas.transform;
+            var corners = new Vector3[4];
+            box.GetWorldCorners(corners);
+            float left = root.InverseTransformPoint(corners[0]).x - root.rect.xMin;
+            float width = root.InverseTransformPoint(corners[2]).x - root.InverseTransformPoint(corners[0]).x;
+            bool beside = left >= width * .91f;
+            float height = (journal ? 148 : 48) * scaleY;
+            Look.Place(feelingBox, beside ? -.90f : .07f, beside ? .05f : -height - .40f, .86f, height);
             foreach (Transform child in coachPane) UnityEngine.Object.Destroy(child.gameObject);
+            foreach (Transform child in feelingPane) UnityEngine.Object.Destroy(child.gameObject);
             var text = CoachLook.Write(coachPane, 12, 6, StripW - 24, 30, line, 19, Color.white, false, TextAlignmentOptions.Center);
             text.enableAutoSizing = true; // un perché lungo si rimpicciolisce invece di uscire dalla striscia
             text.fontSizeMin = 12;
             text.fontSizeMax = 19;
+            if (journal)
+                CoachFeelings.Picker(feelingPane, m, 8, () => OpenJournalNote(m), () => dismissedJournal = m.id);
+            else
+            {
+                CoachLook.Write(feelingPane, 12, 8, StripW - 24, 30, "Game journal", 17, CoachLook.Soft, true, TextAlignmentOptions.Center);
+                CoachLook.Hot(feelingPane, 12, 8, StripW - 24, 30, () => dismissedJournal = null);
+            }
             if (!buttons) return;
             void Pill(float x, float w, string label, string result, Color on)
             {

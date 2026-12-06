@@ -488,8 +488,10 @@ namespace OPTCGTrainer
         internal static IEnumerator Call(string method, string path, object body, Action<int, JObject> done)
         {
             if (!Linked) { done(-1, null); yield break; }
+            var original = account;
             var req = new Request(method, path, body != null ? Json(body) : null);
             yield return req.Send();
+            if (!ReferenceEquals(account, original) || !Linked) { done(-1, null); yield break; }
             if (req.Status == 401) Unlinked();
             done(req.Status, req.Body);
         }

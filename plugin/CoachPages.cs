@@ -77,6 +77,7 @@ namespace OPTCGTrainer
                 if (listBack < pages - 1) Pill(p, 548, 541, 82, 28, "‹ earlier", CoachLook.Plan, CoachLook.Soft, () => { listBack++; rowEdit = null; });
                 if (listBack > 0) Pill(p, 634, 541, 68, 28, "later ›", CoachLook.Plan, CoachLook.Soft, () => { listBack--; rowEdit = null; });
             }
+            if (!addOpen) CoachFeelings.DrawSequence(p, 208, 518, 772, st);
             if (st.ev.leader != null)
             {
                 var withLine = CoachLook.Write(p, 208, 546, 330, 24, $"With {LeaderName(st.ev.leader, st.leaderName)}: {st.withLeaderToday.games} of {st.todayRecord.games} · today {st.withLeaderToday.wins}–{st.withLeaderToday.losses}", 17, CoachLook.Label);
