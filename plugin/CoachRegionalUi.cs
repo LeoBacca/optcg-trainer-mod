@@ -194,8 +194,10 @@ namespace OPTCGTrainer
             return !string.IsNullOrEmpty(time) ? Safe(time) : (bool?)sleep["onTime"] == true ? "On time" : "Late";
         }
 
+        static readonly Color SleepOnTime = new Color(0.18f, 0.65f, 0.45f), SleepLate = new Color(0.76f, 0.28f, 0.31f);
+
         static Color SleepColor(JObject sleep) => sleep == null ? CoachLook.CardLine
-            : (bool?)sleep["onTime"] == true ? CoachLook.RestB : CoachLook.Unknown;
+            : (bool?)sleep["onTime"] == true ? SleepOnTime : SleepLate;
 
         static void SaveNight(DateTime date, bool onTime, string time)
         {
@@ -228,42 +230,44 @@ namespace OPTCGTrainer
 
         static void DrawPrivateRegional(RectTransform p, JObject plan)
         {
-            CoachLook.Box(p, 0, 0, 428, 314, CoachLook.Panel, 6, true);
-            CoachLook.Frame(p, 0, 0, 428, 314, CoachLook.PanelLine, 2);
-            CoachLook.Hot(p, 0, 0, 428, 314, () => Open("regional"));
+            CoachLook.Box(p, 0, 0, 428, 286, CoachLook.Panel, 6, true);
+            CoachLook.Frame(p, 0, 0, 428, 286, CoachLook.PanelLine, 2);
+            CoachLook.Hot(p, 0, 0, 428, 286, () => Open("regional"));
             var build = RegionalRules.ActiveBuild(plan);
-            CoachLook.Caps(p, 24, 16, 380, Safe((string)plan["name"]));
-            CoachLook.Write(p, 24, 42, 380, 28, build == null ? "No active build" : Safe((string)build["name"]),
-                21, Color.white, true).overflowMode = TextOverflowModes.Ellipsis;
+            CoachLook.Caps(p, 24, 14, 380, Safe((string)plan["name"]), 13);
+            CoachLook.Write(p, 24, 34, 380, 30, build == null ? "No active build" : Safe((string)build["name"]),
+                20, Color.white, true).overflowMode = TextOverflowModes.Ellipsis;
             var targets = CoachRegional.Targets(build).Take(5).ToList();
-            if (targets.Count == 0) CoachLook.Write(p, 24, 89, 380, 24, "No matchup targets yet.", 17, CoachLook.Label);
+            if (targets.Count == 0) CoachLook.Write(p, 24, 78, 380, 28, "No matchup targets yet.", 16, CoachLook.Label);
             for (int i = 0; i < Math.Min(4, targets.Count); i++)
             {
                 var target = targets[i];
-                float y = 76 + i * 25;
-                CoachLook.Write(p, 24, y, 296, 22, TargetName(target), 17, CoachLook.Soft).overflowMode = TextOverflowModes.Ellipsis;
-                CoachLook.Write(p, 316, y, 88, 22, $"{CoachRegional.Count(build, target)} / {(int?)target["quota"] ?? 0}",
-                    17, Color.white, true, TextAlignmentOptions.Right);
+                float y = 66 + i * 24;
+                int count = CoachRegional.Count(build, target), quota = (int?)target["quota"] ?? 0;
+                var qColor = quota > 0 && count >= quota ? CoachLook.Gold : Color.white;
+                CoachLook.Write(p, 24, y, 296, 28, TargetName(target), 16, CoachLook.Soft).overflowMode = TextOverflowModes.Ellipsis;
+                CoachLook.Write(p, 316, y, 88, 28, $"{count} / {quota}",
+                    16, qColor, true, TextAlignmentOptions.Right);
             }
             if (targets.Count > 4)
-                CoachLook.Write(p, 24, 175, 380, 19, "All targets in Regional Coach ›", 14, CoachLook.Label);
+                CoachLook.Write(p, 24, 162, 380, 22, "All targets in Regional Coach ›", 13, CoachLook.Label);
             if (RegionalRules.EventDay(plan) is DateTime eventDay)
             {
-                CoachLook.Caps(p, 24, 203, 174, "Sleep · 7 nights", 13);
+                CoachLook.Caps(p, 24, 189, 174, "Sleep · 7 nights", 13);
                 for (int i = 0; i < 7; i++)
                 {
                     var sleep = CoachRegional.Sleep(eventDay.AddDays(i - 7));
                     float x = 192 + i * 31;
-                    CoachLook.Box(p, x, 198, 25, 24, SleepColor(sleep), 4);
+                    CoachLook.Box(p, x, 184, 25, 22, SleepColor(sleep), 4);
                     if ((bool?)sleep?["onTime"] == true)
-                        CoachLook.Picture(p, CoachLook.Tick, x + 5, 202, 15, 16, Color.white);
+                        CoachLook.Picture(p, CoachLook.Check, x + 5, 187, 15, 16, Color.white);
                     else
-                        CoachLook.Write(p, x, 198, 25, 24, sleep == null ? "–" : "×",
-                            15, CoachLook.Soft, true, TextAlignmentOptions.Center);
+                        CoachLook.Write(p, x, 184, 25, 22, sleep == null ? "–" : "×",
+                            14, Color.white, true, TextAlignmentOptions.Center);
                 }
             }
-            CoachFeelings.DrawMoods(p, 24, 236, 380, CoachRegional.TodayMoods);
-            DrawPrivateQuote(p, 274);
+            CoachFeelings.DrawMoods(p, 24, 215, 380, CoachRegional.TodayMoods);
+            DrawPrivateQuote(p, 250);
         }
     }
 }

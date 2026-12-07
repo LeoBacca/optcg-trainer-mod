@@ -309,18 +309,18 @@ namespace OPTCGTrainer
             rt.SetParent(canvas, false);
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0, 1);
-            rt.sizeDelta = new Vector2(428, 314);
+            rt.sizeDelta = new Vector2(428, 286);
             rt.localScale = new Vector3(k, k, 1);
-            rt.anchoredPosition = topLeft + new Vector2(-67 * k, -92 * k);
+            rt.anchoredPosition = topLeft + new Vector2(-67 * k, -68 * k);
             privateDrawn = -1;
         }
 
         static void DrawPrivate(RectTransform box, CoachState st)
         {
             const float X = -196, Y = -286; // le posizioni del disegno, spostate nel riquadro
-            var bg = CoachLook.Box(box, 0, 0, 428, 314, new Color(CoachLook.Panel.r, CoachLook.Panel.g, CoachLook.Panel.b, 0.94f), 6, true);
-            CoachLook.Frame(box, 0, 0, 428, 314, CoachLook.PanelLine, 2);
-            CoachLook.Hot(box, 0, 0, 428, 314, () => Open("today"));
+            var bg = CoachLook.Box(box, 0, 0, 428, 286, new Color(CoachLook.Panel.r, CoachLook.Panel.g, CoachLook.Panel.b, 0.94f), 6, true);
+            CoachLook.Frame(box, 0, 0, 428, 286, CoachLook.PanelLine, 2);
+            CoachLook.Hot(box, 0, 0, 428, 286, () => Open("today"));
             CoachLook.Caps(box, 220 + X, 304 + Y, 300, "TODAY · " + Safe(Coach.Short(st.ev.name, 18).ToUpperInvariant()), 14, TextAlignmentOptions.TopLeft, false);
             CoachLook.Write(box, 420 + X, 303 + Y, 184, 20, Days(st.daysToEvent) + (st.daysToEvent > 0 ? " left" : ""), 15, CoachLook.Label, false, TextAlignmentOptions.TopRight);
             CoachLook.Write(box, 218 + X, 318 + Y, 200, 70,
@@ -351,8 +351,8 @@ namespace OPTCGTrainer
             if (gone != null) CoachLook.Write(box, 220 + X, 504 + Y, 390, 20, $"Format {Safe(gone)} is no longer in OPTCGSim · change it in Setup ›", 14, CoachLook.Warn);
             else if (noResult > 0) CoachLook.Write(box, 220 + X, 504 + Y, 390, 20, $"{Coach.N(noResult, "game")} without a result · set it in Event Coach ›", 14, CoachLook.Gold);
             else CoachLook.Write(box, 220 + X, 504 + Y, 390, 20, $"Pass level {st.level} / {Coach.Levels} · open Event Coach ›", 14, CoachLook.Label);
-            CoachFeelings.DrawSequence(box, 24, 236, 380, st);
-            DrawPrivateQuote(box, 274);
+            CoachFeelings.DrawSequence(box, 24, 215, 380, st);
+            DrawPrivateQuote(box, 250);
             bg.transform.SetAsFirstSibling();
         }
 
