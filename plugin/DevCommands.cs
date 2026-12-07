@@ -177,6 +177,15 @@ namespace OPTCGTrainer
                     typeof(GameplayLogicScript).GetMethod("HandleMouseClickCard", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(gk, new object[] { chosen });
                     return "clic su " + Knowledge.Id(chosen);
                 case "replay": return ReplayRoom.Command(arg);
+                case "boarddraw":
+                    if (arg == "clear") return BoardDraw.DevClear();
+                    if (arg == "on" || arg == "off") { Plugin.RightClickDraw.Value = arg == "on"; if (arg == "off") BoardDraw.Clear(); return "RightClickDraw=" + Plugin.RightClickDraw.Value; }
+                    if (arg == "status") return $"enabled={Plugin.RightClickDraw.Value} strokes={BoardDraw.StrokeCount}";
+                    var coords = arg.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (coords.Length < 4 || coords.Length % 2 != 0) return "uso: boarddraw x1 y1 x2 y2 ... | clear | on | off | status";
+                    var pts = new Vector2[coords.Length / 2];
+                    for (int i = 0; i < pts.Length; i++) pts[i] = new Vector2(float.Parse(coords[i * 2], CultureInfo.InvariantCulture), float.Parse(coords[i * 2 + 1], CultureInfo.InvariantCulture));
+                    return BoardDraw.DevDraw(pts);
                 case "account": return AccountCmd(arg);
                 case "env":
                     return string.Join("\n", Environment.GetEnvironmentVariables().Keys.Cast<string>().Where(k => k.StartsWith("DOORSTOP", StringComparison.OrdinalIgnoreCase))
