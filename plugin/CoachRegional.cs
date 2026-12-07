@@ -320,6 +320,26 @@ namespace OPTCGTrainer
             && RegionalRules.SameLeader((string)game["myLeader"], (string)build["leader"])
             && RegionalRules.SameLeader((string)game["oppLeader"], (string)target["leader"])) ?? 0;
 
+        internal static List<JObject> BuildGames(JObject build) => build == null ? new List<JObject>()
+            : Current?.Games().Where(game =>
+                (string)game["buildId"] == (string)build["id"] && (bool?)game["excluded"] != true
+                && RegionalRules.SameLeader((string)game["myLeader"], (string)build["leader"])).ToList()
+            ?? new List<JObject>();
+
+        internal static (int count, int wins, int losses) TargetStats(JObject build, JObject target)
+        {
+            int count = 0, wins = 0, losses = 0;
+            foreach (var game in BuildGames(build))
+            {
+                if (!RegionalRules.SameLeader((string)game["oppLeader"], (string)target["leader"])) continue;
+                count++;
+                string res = (string)game["result"];
+                if (res == "w") wins++;
+                else if (res == "l") losses++;
+            }
+            return (count, wins, losses);
+        }
+
         internal static IEnumerable<string> TodayMoods => Current?.Games()
             .Where(game => Coach.FromMs((long?)game["playedAt"] ?? 0) is DateTime at && Coach.DayOf(at.ToLocalTime()) == Today)
             .OrderBy(game => (long?)game["playedAt"] ?? 0).Select(game => (string)game["mood"]) ?? Enumerable.Empty<string>();
