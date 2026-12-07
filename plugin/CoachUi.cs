@@ -69,7 +69,8 @@ namespace OPTCGTrainer
         internal static bool IsOpen => root != null && root.activeSelf;
         /// Si scrive il nome dell'evento: il sim non deve leggere i tasti.
         internal static bool Typing => IsOpen && ((nameField != null && nameField.isFocused)
-            || (bedtimeField != null && bedtimeField.isFocused));
+            || (bedtimeField != null && bedtimeField.isFocused)
+            || RegionalSetupTyping());
 
         // ---- a ogni fotogramma (Plugin.Update), ma il lavoro vero una volta al secondo ----
 
@@ -90,7 +91,7 @@ namespace OPTCGTrainer
                 {
                     var _ = State;
                     if (redraw || (tab == "regional" ? !Typing && regionalDrawn != CoachRegional.Version
-                        : tab != "setup" && pageVersion != version)) Rebuild();
+                        : tab != "setup" && tab != "regional-setup" && pageVersion != version)) Rebuild();
                 }
             }
             bool home = host != null && host.go_Settings != null && host.go_Settings.activeInHierarchy && !ReplayRoom.Active;
@@ -426,12 +427,13 @@ namespace OPTCGTrainer
             {
                 dirty = true;
                 CoachSync.PullSoon(); // le partite segnate nell'estensione di Chrome: arrivano mentre guardi
-                if (State == null && which != "setup" && which != "regional") which = "setup";
+                if (State == null && which != "setup" && which != "regional" && which != "regional-setup") which = "setup";
                 if (root == null) BuildRoot();
                 if (root == null) return;
                 tab = which;
                 if (which == "setup") ResetSetup();
                 if (which == "regional") ResetRegional();
+                if (which == "regional-setup") ResetRegionalSetup();
                 ResetToday();
                 root.SetActive(true);
                 Rebuild();
@@ -443,6 +445,7 @@ namespace OPTCGTrainer
         {
             if (nameField != null) nameField.DeactivateInputField();
             if (bedtimeField != null) bedtimeField.DeactivateInputField();
+            DeactivateRegionalSetupInputs();
             if (root != null) root.SetActive(false);
             privateDrawn = -1;
         }
@@ -484,13 +487,15 @@ namespace OPTCGTrainer
             pageVersion = version;
             regionalDrawn = CoachRegional.Version;
             // la pagina cambia scheda da sola (l'evento è finito in archivio): il Setup riparte da un evento nuovo, non dalla bozza vecchia
-            if (st == null && tab != "setup" && tab != "regional") { tab = "setup"; ResetSetup(); }
+            if (st == null && tab != "setup" && tab != "regional" && tab != "regional-setup") { tab = "setup"; ResetSetup(); }
             else if (tab == "setup" && editing && CoachStore.Data.active == null) ResetSetup();
             foreach (Transform child in page) UnityEngine.Object.Destroy(child.gameObject);
             bedtimeField = null;
+            regInputs.Clear();
             try
             {
                 if (tab == "regional") BuildRegional(page);
+                else if (tab == "regional-setup") BuildRegionalSetup(page);
                 else if (tab == "setup") BuildSetup(page, st);
                 else
                 {
@@ -504,9 +509,10 @@ namespace OPTCGTrainer
                 }
             }
             catch (Exception e) { Plugin.Log.LogError("coach: schermata " + tab + " non fatta: " + e); }
-            if (Account.Linked || tab == "regional")
-                CoachLook.Button(page, host.go_Settings, 1566, 20, 170, 45, tab == "regional" ? "Legacy Coach" : "Regional Coach",
-                    false, () => Open(tab == "regional" ? "today" : "regional"), 17);
+            bool isRegionalTab = tab == "regional" || tab == "regional-setup";
+            if (Account.Linked || isRegionalTab)
+                CoachLook.Button(page, host.go_Settings, 1566, 20, 170, 45, isRegionalTab ? "Legacy Coach" : "Regional Coach",
+                    false, () => Open(isRegionalTab ? "today" : "regional"), 17);
             CoachLook.Button(page, host.go_SettingsBackButton, 813, 807, 294, 110, "Back", false, Close, 64);
         }
 

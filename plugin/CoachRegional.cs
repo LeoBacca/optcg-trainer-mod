@@ -199,6 +199,7 @@ namespace OPTCGTrainer
                         owner.pending.Remove(key);
                     retryAt.Remove(key);
                     SetStatus(null);
+                    if (edit.kind == "plan") seen = -1;
                     Changed();
                     Save(Time.realtimeSinceStartup);
                     yield break;
@@ -345,6 +346,90 @@ namespace OPTCGTrainer
             .OrderBy(game => (long?)game["playedAt"] ?? 0).Select(game => (string)game["mood"]) ?? Enumerable.Empty<string>();
 
         internal static JObject Sleep(DateTime night) => Current?.Visible("sleep/" + Coach.Key(night));
+
+        internal static bool ReadyForEdit => !Playing && Current != null;
+
+        internal static string MatchupId(string buildId, string leader) =>
+            string.IsNullOrEmpty(buildId) ? "" : buildId + "-" + RegionalRules.Leader(leader);
+
+        internal static JObject Curve(string buildId, string leader)
+        {
+            string id = MatchupId(buildId, leader);
+            return string.IsNullOrEmpty(id) ? null : Current?.Visible("curve/" + id);
+        }
+
+        internal static (string ref1, string goal1, string ref2, string goal2) Benchmarks(string buildId, string leader)
+        {
+            var sides = Curve(buildId, leader)?["sides"] as JObject;
+            string Read(string side, string field) => ((string)sides?[side]?[field] ?? "").Trim();
+            return (Read("1", "reference"), Read("1", "goal"), Read("2", "reference"), Read("2", "goal"));
+        }
+
+        internal static bool SavePlan(JObject plan)
+        {
+            var owner = Current;
+            if (Playing || owner == null || plan == null) return false;
+            var prev = owner.Plan;
+            var clone = (JObject)plan.DeepClone();
+            if (owner.trackingSince == 0 || !RegionalRules.SameEvent(prev, clone))
+                owner.trackingSince = Milliseconds(DateTime.UtcNow);
+            owner.pending["plan/active"] = new RegionalWrite { kind = "plan", id = "active", seed = clone, changes = clone };
+            retryAt.Remove("plan/active");
+            nextWrite = 0;
+            seen = -1;
+            Changed();
+            Save(Time.realtimeSinceStartup);
+            return true;
+        }
+
+        internal static bool SetActiveBuild(string buildId)
+        {
+            var plan = Plan;
+            if (plan == null || string.IsNullOrEmpty(buildId)) return false;
+            if (!RegionalRules.Builds(plan).Any(b => (string)b["id"] == buildId)) return false;
+            if ((string)plan["activeBuild"] == buildId) return true;
+            var copy = (JObject)plan.DeepClone();
+            copy["activeBuild"] = buildId;
+            return SavePlan(copy);
+        }
+
+        internal static bool SaveBenchmarks(string buildId, string leader, string ref1, string goal1, string ref2, string goal2)
+        {
+            var owner = Current;
+            string normLeader = RegionalRules.Leader(leader);
+            if (Playing || owner == null || string.IsNullOrEmpty(buildId) || string.IsNullOrEmpty(normLeader)) return false;
+            var cur = Benchmarks(buildId, normLeader);
+            string id = buildId + "-" + normLeader;
+            string key = "curve/" + id;
+            bool empty = string.IsNullOrEmpty(ref1) && string.IsNullOrEmpty(goal1) && string.IsNullOrEmpty(ref2) && string.IsNullOrEmpty(goal2);
+            if (cur.ref1 == ref1 && cur.goal1 == goal1 && cur.ref2 == ref2 && cur.goal2 == goal2)
+                return true;
+            if (empty && owner.Get(key) == null && !owner.pending.ContainsKey(key))
+                return true;
+            var seed = new JObject
+            {
+                ["buildId"] = buildId,
+                ["leader"] = normLeader,
+                ["sides"] = new JObject(),
+                ["extras"] = new JArray(),
+                ["doubts"] = new JArray(),
+                ["minutes"] = 25,
+            };
+            var changes = new JObject
+            {
+                ["sides"] = new JObject
+                {
+                    ["1"] = new JObject { ["reference"] = ref1 ?? "", ["goal"] = goal1 ?? "" },
+                    ["2"] = new JObject { ["reference"] = ref2 ?? "", ["goal"] = goal2 ?? "" },
+                },
+            };
+            owner.pending[key] = new RegionalWrite { kind = "curve", id = id, seed = seed, changes = changes };
+            retryAt.Remove(key);
+            nextWrite = 0;
+            Changed();
+            Save(Time.realtimeSinceStartup);
+            return true;
+        }
 
         internal static bool CheckSleep(DateTime night, bool onTime, string bedtime)
         {

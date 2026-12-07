@@ -56,20 +56,19 @@ namespace OPTCGTrainer
 
         static void BuildRegional(RectTransform p)
         {
-            CoachLook.Box(p, 140, 76, 1640, 706, CoachLook.Panel, 0, true);
-            CoachLook.Frame(p, 140, 76, 1640, 706, CoachLook.PanelLine, 2);
             var plan = CoachRegional.Plan;
             string title = plan == null ? "Regional Coach" : Safe((string)plan["name"]);
             string date = RegionalRules.EventDay(plan) is DateTime eventDay ? DayYear(eventDay) : "";
-            CoachLook.Write(p, 184, 100, 1030, 46, title, 34, Color.white, true).overflowMode = TextOverflowModes.Ellipsis;
-            CoachLook.Write(p, 1240, 108, 496, 34, date, 21, CoachLook.Soft, false, TextAlignmentOptions.Right);
-            CoachLook.Box(p, 184, 162, 1552, 1, CoachLook.CardLine);
+            BuildRegionalHeader(p, title, date);
 
             if (plan == null)
             {
                 string message = !Account.Linked ? "Link your Replay viewer account in OPTCG Trainer."
-                    : CoachRegional.Status ?? "Create your regional plan in Replay viewer to see it here.";
+                    : CoachRegional.Status ?? "No regional plan yet. Set it up here or in Replay viewer.";
                 CoachLook.Write(p, 208, 228, 1496, 48, message, 26, CoachLook.Soft, false, TextAlignmentOptions.Center);
+                if (Account.Linked)
+                    CoachLook.Button(p, host.go_Settings, 760, 312, 400, 58, "SET UP REGIONAL", true,
+                        () => { tab = "regional-setup"; ResetRegionalSetup(); redraw = true; }, 22);
                 return;
             }
 
@@ -77,7 +76,7 @@ namespace OPTCGTrainer
             Card(p, 1024, 180, 712, 296);
             Card(p, 1024, 492, 712, 192);
             var build = RegionalRules.ActiveBuild(plan);
-            BuildRegionalTargets(p, build);
+            BuildRegionalTargets(p, plan, build);
             BuildRegionalStats(p, build);
             BuildRegionalSleep(p, plan);
             string status = CoachRegional.Pending > 0
@@ -86,21 +85,50 @@ namespace OPTCGTrainer
             if (status != null) CoachLook.Write(p, 1170, 708, 542, 24, status, 16, CoachLook.Label, false, TextAlignmentOptions.Right);
         }
 
-        static void BuildRegionalTargets(RectTransform p, JObject build)
+        static void BuildRegionalTargets(RectTransform p, JObject plan, JObject build)
         {
-            CoachLook.Caps(p, 208, 204, 500, "Active build");
+            CoachLook.Caps(p, 208, 204, 460, "Active build");
+            var allBuilds = RegionalRules.Builds(plan).ToList();
+            int activeIdx = build != null ? allBuilds.FindIndex(b => (string)b["id"] == (string)build["id"]) : -1;
             string name = (string)build?["name"], leader = (string)build?["leader"];
-            string title = build == null ? "Choose an active build in Replay viewer." : Safe(name ?? leader);
-            CoachLook.Write(p, 208, 230, 772, 36, title, 27, Color.white, true).overflowMode = TextOverflowModes.Ellipsis;
+            string title = build == null ? "Choose or create a build in Setup." : Safe(name ?? leader);
+            float titleW = allBuilds.Count > 1 ? 610 : 772;
+            CoachLook.Write(p, 208, 230, titleW, 36, title, 27, Color.white, true).overflowMode = TextOverflowModes.Ellipsis;
+            if (allBuilds.Count > 1 && activeIdx >= 0)
+            {
+                Pill(p, 836, 232, 34, 28, "‹", CoachLook.Plan, Color.white, () =>
+                {
+                    var prev = allBuilds[(activeIdx - 1 + allBuilds.Count) % allBuilds.Count];
+                    CoachRegional.SetActiveBuild((string)prev["id"]);
+                    regionalPage = 0;
+                }, 17);
+                CoachLook.Write(p, 874, 234, 68, 26, $"{activeIdx + 1} / {allBuilds.Count}", 14, CoachLook.Soft, false, TextAlignmentOptions.Center);
+                Pill(p, 946, 232, 34, 28, "›", CoachLook.Plan, Color.white, () =>
+                {
+                    var next = allBuilds[(activeIdx + 1) % allBuilds.Count];
+                    CoachRegional.SetActiveBuild((string)next["id"]);
+                    regionalPage = 0;
+                }, 17);
+            }
             if (build == null) return;
+            string buildId = (string)build["id"] ?? "";
             var targets = CoachRegional.Targets(build).Select(target =>
             {
                 var (count, wins, losses) = CoachRegional.TargetStats(build, target);
-                return new { Name = TargetName(target), Quota = Math.Max(0, (int?)target["quota"] ?? 0), Count = count, Wins = wins, Losses = losses };
+                var bm = CoachRegional.Benchmarks(buildId, (string)target["leader"]);
+                return new
+                {
+                    Name = TargetName(target),
+                    Quota = Math.Max(0, (int?)target["quota"] ?? 0),
+                    Count = count,
+                    Wins = wins,
+                    Losses = losses,
+                    Goal = TargetGoalAvg(bm.goal1, bm.goal2),
+                };
             }).ToList();
             if (targets.Count == 0)
             {
-                CoachLook.Write(p, 208, 304, 772, 30, "Add matchup targets in Replay viewer.", 20, CoachLook.Soft);
+                CoachLook.Write(p, 208, 304, 772, 30, "No matchup targets yet. Add them in Setup ›", 20, CoachLook.Soft);
                 return;
             }
             if (targets.Any(row => row.Quota > 0) && targets.All(row => row.Count >= row.Quota))
@@ -115,10 +143,18 @@ namespace OPTCGTrainer
                 var target = targets[i];
                 float y = 314 + (i - first) * 44;
                 var color = target.Quota > 0 && target.Count >= target.Quota ? CoachLook.Gold : CoachLook.Soft;
-                CoachLook.Write(p, 208, y, 320, 28, target.Name, 20, Color.white).overflowMode = TextOverflowModes.Ellipsis;
+                CoachLook.Write(p, 208, y, 252, 28, target.Name, 20, Color.white).overflowMode = TextOverflowModes.Ellipsis;
                 int decided = target.Wins + target.Losses;
-                string wr = decided > 0 ? $"{target.Wins}W-{target.Losses}L · {Mathf.RoundToInt(100f * target.Wins / decided)}%" : "—";
-                CoachLook.Write(p, 534, y + 2, 134, 24, wr, 15, CoachLook.Label, false, TextAlignmentOptions.Right);
+                string wr;
+                if (decided > 0)
+                {
+                    int pct = Mathf.RoundToInt(100f * target.Wins / decided);
+                    string pctHex = target.Goal is int g ? (pct >= g ? "#52d198" : "#f5a066") : "#c9d1e3";
+                    string goalTag = target.Goal is int g2 ? $" <color=#8e99b5>(G {g2}%)</color>" : "";
+                    wr = $"{target.Wins}W-{target.Losses}L · <color={pctHex}><b>{pct}%</b></color>{goalTag}";
+                }
+                else wr = target.Goal is int g ? $"Goal {g}%" : "—";
+                CoachLook.Write(p, 464, y + 2, 208, 24, wr, 15, CoachLook.Label, false, TextAlignmentOptions.Right, true);
                 CoachLook.Box(p, 682, y + 9, 158, 8, CoachLook.Plan, 3);
                 if (target.Count > 0 && target.Quota > 0)
                     CoachLook.Box(p, 682, y + 9, 158 * Mathf.Clamp01((float)target.Count / target.Quota), 8, color, 3);
@@ -128,6 +164,16 @@ namespace OPTCGTrainer
                 Pill(p, 208, 638, 124, 28, "‹ Previous", CoachLook.Plan, Color.white, () => regionalPage--);
             if (first + perPage < targets.Count)
                 Pill(p, 856, 638, 124, 28, "Next ›", CoachLook.Plan, Color.white, () => regionalPage++);
+        }
+
+        static int? TargetGoalAvg(string g1, string g2)
+        {
+            bool has1 = int.TryParse(g1, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v1);
+            bool has2 = int.TryParse(g2, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v2);
+            if (has1 && has2) return Mathf.RoundToInt((v1 + v2) / 2f);
+            if (has1) return v1;
+            if (has2) return v2;
+            return null;
         }
 
         static readonly string[] MoodOrder = { "angry", "frustrated", "tense", "calm", "ease" };
