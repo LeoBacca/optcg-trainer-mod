@@ -267,6 +267,7 @@ namespace OPTCGTrainer
                     ["first"] = game.first,
                     ["result"] = game.result == "w" || game.result == "l" ? game.result : "o",
                     ["mood"] = RegionalRules.Mood(match.coachMood),
+                    ["oppSkill"] = RegionalRules.OppSkill(match.coachOppSkill),
                     ["note"] = match.coachNote ?? "",
                     ["plays"] = "",
                     ["excluded"] = game.excluded,

@@ -25,11 +25,11 @@ namespace OPTCGTrainer
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.optcgtrainer.mod";
-        public const string Version = "0.7.0";
+        public const string Version = "0.7.1";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static Sprite LogoSprite;
-        internal static ConfigEntry<bool> FocusMode, FocusFullscreen, CheckUpdates, HideMultiplayerExtras, PasteOPBountyCode;
+        internal static ConfigEntry<bool> FocusMode, FocusFullscreen, CheckUpdates, HideMultiplayerExtras, PasteOPBountyCode, RightClickDraw;
         internal static ConfigEntry<string> WindowBeforeFocus;
         static ConfigEntry<string> site;
         internal static string SiteUrlOverride;
@@ -39,7 +39,7 @@ namespace OPTCGTrainer
         // i pezzi della mod che girano a ogni fotogramma, ognuno per conto suo: se uno va in errore (versione nuova del sim) gli altri continuano
         static readonly (string name, Action tick)[] Ticks =
         {
-            ("menu", MenuButton.FollowSource), ("partita", GameUi.Tick), ("telecomando", DevCommands.Tick), ("multiplayer", CleanMultiplayer.Tick),
+            ("menu", MenuButton.FollowSource), ("partita", GameUi.Tick), ("disegno", BoardDraw.Tick), ("telecomando", DevCommands.Tick), ("multiplayer", CleanMultiplayer.Tick),
             ("incolla", PasteCode.Tick), ("coach", CoachStore.Tick), ("schermate del coach", CoachUi.Tick), ("coach sul sito", CoachSync.Tick),
             ("replay room", ReplayRoom.Tick),
         };
@@ -57,6 +57,8 @@ namespace OPTCGTrainer
             ("GameplayLogicScript", "HandleMouseHover"),
             ("GameplayLogicScript", "HandleMouseClick"),
             ("GameplayLogicScript", "HandleRightMouseClick"),
+            ("GameplayLogicScript", "lDonSpacers"),
+            ("PlayerState", "Lgo_MyDonCostArea"),
             ("GameplayLogicScript", "_replayJournal"),
             ("GameplayLogicScript", "_replaySealed"),
             ("GameplayLogicScript", "currentCombatLog"),
@@ -105,6 +107,7 @@ namespace OPTCGTrainer
             ("HostJoinScript", "go_Settings"),
             ("HostJoinScript", "go_SettingsCanvas"),
             ("HostJoinScript", "go_SettingsBackButton"),
+            ("HostJoinScript", "go_AutoDraw"),
             ("HostJoinScript", "go_Patreon"),
             ("HostJoinScript", "go_PlayerName"),
             ("HostJoinScript", "go_OPBounty"),
@@ -180,6 +183,7 @@ namespace OPTCGTrainer
             SimUpdate.CleanUp();
             site = Config.Bind("Site", "Url", "https://optcgtrainer.com", "The OPTCG Trainer website the mod links to and uploads games to.");
             FocusMode = Config.Bind("Game", "FocusMode", false, "Focus mode: during a game, hide everything except the board, the choices, Back to Main and Concede.");
+            RightClickDraw = Config.Bind("Game", "RightClickDraw", true, "Hold right-click during a match to draw on the board. Left-click clears the drawing.");
             FocusFullscreen = Config.Bind("Game", "FocusFullscreen", true, "Focus mode also turns the window into full screen (like F11 in a browser). Turning Focus mode off brings the window back.");
             CheckUpdates = Config.Bind("Updates", "Check", true, "When OPTCGSim starts, ask GitHub if there's a newer OPTCG Trainer. If there is, the line above the OPTCG TRAINER button offers it: nothing is downloaded until you click.");
             WindowBeforeFocus = Config.Bind("Game", "WindowBeforeFocus", "", "Used by the mod: the window to go back to when Focus mode is turned off. Leave it empty.");

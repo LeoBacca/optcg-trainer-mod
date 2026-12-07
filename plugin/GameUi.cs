@@ -38,6 +38,7 @@ namespace OPTCGTrainer
 
         /// Si sta giocando (il tavolo è aperto): CoachSync non calcola lo stato in partita.
         internal static bool InGame { get; private set; }
+        internal static GameplayLogicScript Game => game;
         static TextMeshProUGUI endStatus, panelTitle, panelFooter;
         static TMP_InputField input;
         static int noteLine, noteTurn, generation = -1;
@@ -226,7 +227,7 @@ namespace OPTCGTrainer
             feelingBox = (RectTransform)new GameObject("OPTCGTrainerJournal", typeof(RectTransform), typeof(Image)).transform;
             feelingBox.SetParent(box, false);
             Frame(feelingBox.gameObject, frameTemplate);
-            feelingPane = CoachLook.At(feelingBox, "Journal choices", 0, 0, StripW, 148);
+            feelingPane = CoachLook.At(feelingBox, "Journal choices", 0, 0, StripW, 218);
             feelingPane.localScale = new Vector3(k, k, 1);
             feelingBox.gameObject.SetActive(false);
             coachStrip.SetActive(false);
@@ -536,7 +537,7 @@ namespace OPTCGTrainer
             string lit = g == null ? "" : g.excluded ? "x" : g.result;
             // con la partita nel segno: una partita nuova con la stessa striscia rifà i tasti (se no i clic andrebbero a quella di prima)
             bool journal = line != null && dismissedJournal != m.id;
-            string sign = line == null ? null : m.id + "|" + line + "|" + buttons + "|" + lit + "|" + journal + "|" + m.coachMood + "|" + !string.IsNullOrEmpty(m.coachNote) + "|" + Screen.width + "x" + Screen.height;
+            string sign = line == null ? null : m.id + "|" + line + "|" + buttons + "|" + lit + "|" + journal + "|" + m.coachMood + "|" + m.coachOppSkill + "|" + !string.IsNullOrEmpty(m.coachNote) + "|" + Screen.width + "x" + Screen.height;
             if (sign == coachDrawn) return;
             coachDrawn = sign;
             coachStrip.SetActive(line != null);
@@ -554,7 +555,7 @@ namespace OPTCGTrainer
             float left = root.InverseTransformPoint(corners[0]).x - root.rect.xMin;
             float width = root.InverseTransformPoint(corners[2]).x - root.InverseTransformPoint(corners[0]).x;
             bool beside = left >= width * .91f;
-            float height = (journal ? 148 : 48) * scaleY;
+            float height = (journal ? 218 : 48) * scaleY;
             Look.Place(feelingBox, beside ? -.90f : .07f, beside ? .05f : -height - .40f, .86f, height);
             foreach (Transform child in coachPane) UnityEngine.Object.Destroy(child.gameObject);
             foreach (Transform child in feelingPane) UnityEngine.Object.Destroy(child.gameObject);
@@ -700,7 +701,7 @@ namespace OPTCGTrainer
     {
         static bool Prefix()
         {
-            try { return !(GameUi.AnyMouseDown && GameUi.PointerOverMod()); }
+            try { return !BoardDraw.InterceptRightClick && !(GameUi.AnyMouseDown && GameUi.PointerOverMod()); }
             catch (Exception) { return true; }
         }
     }

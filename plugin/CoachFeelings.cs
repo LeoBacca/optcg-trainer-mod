@@ -12,6 +12,16 @@ namespace OPTCGTrainer
     {
         static readonly string[] Keys = { "angry", "frustrated", "tense", "calm", "ease" };
         static readonly string[] Labels = { "Angry", "Frustrated", "Tense", "Calm", "At ease" };
+        static readonly string[] SkillKeys = { "weak", "decent", "good", "strong", "excellent" };
+        static readonly string[] SkillLabels = { "Weak", "Decent", "Good", "Strong", "Excellent" };
+        static readonly Color[] SkillColors =
+        {
+            new Color(0.55f, 0.60f, 0.72f),
+            new Color(0.36f, 0.64f, 0.96f),
+            new Color(0.24f, 0.79f, 0.56f),
+            new Color(0.96f, 0.76f, 0.26f),
+            new Color(0.73f, 0.52f, 0.98f),
+        };
         static Sprite[] faces;
 
         static Sprite Face(int index)
@@ -57,9 +67,24 @@ namespace OPTCGTrainer
                     Save(match);
                 });
             }
+            CoachLook.Caps(parent, 12, y + 100, 360, "Opponent level", 15);
+            for (int i = 0; i < SkillKeys.Length; i++)
+            {
+                string key = SkillKeys[i];
+                float x = 12 + i * 108;
+                bool picked = match.coachOppSkill == key;
+                CoachLook.Box(parent, x, y + 124, 102, 42, picked ? CoachLook.Outline : CoachLook.Plan, 5);
+                CoachLook.Box(parent, x + 8, y + 129, 86, 4, SkillColors[i], 2);
+                CoachLook.Write(parent, x, y + 137, 102, 24, SkillLabels[i], 16, picked ? Color.white : CoachLook.Soft, picked, TextAlignmentOptions.Center);
+                CoachLook.Hot(parent, x, y + 124, 102, 42, () =>
+                {
+                    match.coachOppSkill = match.coachOppSkill == key ? null : key;
+                    Save(match);
+                });
+            }
             string label = string.IsNullOrEmpty(match.coachNote) ? "+ Personal note" : "Edit personal note";
-            CoachLook.Write(parent, 12, y + 99, 536, 30, label, 17, CoachLook.Soft, false, TextAlignmentOptions.Center);
-            CoachLook.Hot(parent, 12, y + 96, 536, 34, editNote);
+            CoachLook.Write(parent, 12, y + 174, 536, 30, label, 17, CoachLook.Soft, false, TextAlignmentOptions.Center);
+            CoachLook.Hot(parent, 12, y + 171, 536, 34, editNote);
         }
 
         internal static void Save(MatchFile match)

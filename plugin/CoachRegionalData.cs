@@ -27,7 +27,7 @@ namespace OPTCGTrainer
 
     sealed class RegionalWrite
     {
-        static readonly string[] OptionalGameFields = { "replayId", "mood", "note" };
+        static readonly string[] OptionalGameFields = { "replayId", "mood", "oppSkill", "note" };
         public string kind, id;
         public JObject seed;
         public JObject changes = new JObject();
@@ -166,6 +166,9 @@ namespace OPTCGTrainer
 
         internal static string Mood(string mood) => mood == "angry" || mood == "frustrated" || mood == "tense"
             || mood == "calm" || mood == "ease" ? mood : "";
+
+        internal static string OppSkill(string skill) => skill == "weak" || skill == "decent" || skill == "good"
+            || skill == "strong" || skill == "excellent" ? skill : "";
 
         internal static DateTime? EventDay(JObject plan) =>
             Coach.Day((string)plan?["eventDate"]) is DateTime date && date > DateTime.MinValue.AddDays(6) ? date : (DateTime?)null;

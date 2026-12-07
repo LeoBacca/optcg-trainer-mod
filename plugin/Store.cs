@@ -45,7 +45,7 @@ namespace OPTCGTrainer
         public int ladderMatch;     // il numero della partita OPBounty, per le partite di ladder
         public List<NoteItem> notes = new List<NoteItem>();
         public GameSummary game;    // il riassunto per l'Event Coach (esito, leader, turni…), letto dalla copia del log
-        public string coachMood, coachNote; // private journal, kept apart from shareable replay notes
+        public string coachMood, coachOppSkill, coachNote; // private journal, kept apart from shareable replay notes
 
         [JsonIgnore] public bool Finished => !string.IsNullOrEmpty(backup);
         [JsonIgnore] public int PendingNotes => notes.Count(n => !n.uploaded);
