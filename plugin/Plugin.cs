@@ -3,8 +3,7 @@
 //   in partita       Add note, Focus mode, a fine partita "apri su OPTCG Trainer" (GameUi.cs, Match.cs)
 //   sito             collegamento dell'account e caricamento di log e note (Account.cs, docs/api-sito.md)
 //   aggiornamenti    "Update to x.y.z" sopra il pulsante quando su GitHub c'è una release nuova (Updater.cs)
-//   multiplayer      via sponsor, Discord, Match History e «Open OPBounty» in alto a destra (CleanMultiplayer.cs);
-//                    il codice della stanza di OPBounty messo da solo nel campo di Private (PasteCode.cs)
+//   multiplayer      il codice della stanza di OPBounty messo da solo nel campo di Private (PasteCode.cs)
 //   Event Coach      un piano di partite per un torneo: Setup da Settings, Today e Stats, il riquadro in Private, la riga a fine
 //                    partita (CoachUi.cs e le altre Coach*.cs; i calcoli in Coach.cs, i file in CoachStore.cs e CoachFiles.cs)
 //   sim aggiornato   la mod torna da sola quando il patcher di Batsu riapre il sim nuovo (SimUpdate.cs)
@@ -30,7 +29,7 @@ namespace OPTCGTrainer
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static Sprite LogoSprite;
-        internal static ConfigEntry<bool> FocusMode, FocusFullscreen, CheckUpdates, HideMultiplayerExtras, PasteOPBountyCode, RightClickDraw;
+        internal static ConfigEntry<bool> FocusMode, FocusFullscreen, CheckUpdates, PasteOPBountyCode, RightClickDraw;
         internal static ConfigEntry<string> WindowBeforeFocus;
         static ConfigEntry<string> site;
         internal static string SiteUrlOverride;
@@ -42,7 +41,7 @@ namespace OPTCGTrainer
         static readonly (string name, Action tick, Action off)[] Ticks =
         {
             ("menu", MenuButton.FollowSource, null), ("pro", ProGate.Tick, null), ("telecomando", DevCommands.Tick, null),
-            ("partita", GameUi.Tick, GameUi.Off), ("disegno", BoardDraw.Tick, BoardDraw.Off), ("multiplayer", CleanMultiplayer.Tick, CleanMultiplayer.Off),
+            ("partita", GameUi.Tick, GameUi.Off), ("disegno", BoardDraw.Tick, BoardDraw.Off),
             ("incolla", PasteCode.Tick, PasteCode.Off), ("coach", CoachStore.Tick, () => { }), ("schermate del coach", CoachUi.Tick, CoachUi.Off),
             ("coach sul sito", CoachSync.Tick, () => { }), ("replay room", ReplayRoom.Tick, ReplayLibrary.Off),
         };
@@ -93,13 +92,6 @@ namespace OPTCGTrainer
             ("OPBMatchManager", "ActiveServerMatchNo"),
             ("GameplayLogicScript", "go_P1Board"),
             ("HostJoinScript", "go_Patchnotes"),
-            ("HostJoinScript", "go_Sponsor"),
-            ("HostJoinScript", "go_Sponsor2"),
-            ("HostJoinScript", "go_SponsorButton1"),
-            ("HostJoinScript", "go_SponsorButton2"),
-            ("HostJoinScript", "go_SponsorButton3"),
-            ("HostJoinScript", "go_MatchHistory"),
-            ("OPBManager", "toggleButtonText"),
             ("HostJoinScript", "go_IPAddress"),
             ("HostJoinScript", "tmp_IPAddress"),
             ("HostJoinScript", "joinCode"),
@@ -192,7 +184,6 @@ namespace OPTCGTrainer
             FocusFullscreen = Config.Bind("Game", "FocusFullscreen", true, "Focus mode also turns the window into full screen (like F11 in a browser). Turning Focus mode off brings the window back.");
             CheckUpdates = Config.Bind("Updates", "Check", true, "When OPTCGSim starts, ask GitHub if there's a newer OPTCG Trainer. If there is, the line above the OPTCG TRAINER button offers it: nothing is downloaded until you click.");
             WindowBeforeFocus = Config.Bind("Game", "WindowBeforeFocus", "", "Used by the mod: the window to go back to when Focus mode is turned off. Leave it empty.");
-            HideMultiplayerExtras = Config.Bind("Multiplayer", "HideExtras", true, "Hide the sponsor banner (with its 3 tabs), TCG Match Making (Discord) and Match History on the Multiplayer screen, and the Open OPBounty button at the top right. Play Ranked / Launch OPBounty and everything else stay.");
             PasteOPBountyCode = Config.Bind("Multiplayer", "PasteOPBountyCode", true, "When the OPBounty program copies a room code for you (PLEASE PASTE LOBBY CODE), put it in the Join field of the Private screen by itself. You still press Join.");
             DevCommands.Init();
             // prima di tutto il resto: se una versione nuova del sim rompe la mod, l'aggiornamento che la ripara si trova lo stesso

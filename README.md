@@ -88,10 +88,6 @@ so on OPTCG Trainer you can filter your games by type. A game is "ladder" when i
 played while the OPBounty program is open (or when it comes from the OPBounty panel inside the game).
 A copy of every game log is also kept in `%LOCALAPPDATA%\OPTCGTrainer\logs`: OPTCGSim updates delete its own `CombatLogs` folder.
 
-**A cleaner Multiplayer screen.** The sponsor banner, *TCG Match Making* (Discord), *Match History* and the
-*Open OPBounty* button at the top right are hidden: *Play Ranked / Launch OPBounty* and everything else stay. To bring them back, set `HideExtras = false` under `[Multiplayer]`
-in `%LOCALAPPDATA%\OPTCGTrainer\BepInEx\config\com.optcgtrainer.mod.cfg`.
-
 **OPBounty room codes pasted for you.** When the OPBounty program copies a room code for you (*PLEASE PASTE LOBBY CODE*),
 the mod puts it in the code field of the Private screen (the one *Multiplayer* opens). You still press the button to enter.
 The mod only reads that code: it never talks to OPBounty. And the mod keeps its own log lines out of the game's `Player.log`
@@ -109,6 +105,7 @@ The mod only reads that code: it never talks to OPBounty. And the mod keeps its 
 ## What it doesn't do
 
 - It doesn't change the rules, the cards, the network or anything that decides a game. It only adds buttons and panels on your screen.
+- It doesn't hide or cover OPTCGSim's sponsors, *TCG Match Making* or *Match History*: the menus keep everything Batsu put there.
 - It never writes into OPTCGSim's own game log.
 - It talks to `optcgtrainer.com` only when you link your account and while it's linked. This is all it sends there:
   - when you link, the name of your PC, so you can recognize it in your settings;
