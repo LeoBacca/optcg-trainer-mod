@@ -3,7 +3,7 @@
 //                  il coach non si vede da nessuna parte)
 //   menu           con un evento attivo, EVENT COACH sotto Settings (a specchio di Become a Patron) con la riga
 //                  "Regionals Milan · 12 days · 3/6 today": apre Today
-//   Private        con un evento attivo, il riquadro "Today 3/6" dove c'era il banner degli sponsor (solo con la pulizia accesa)
+//   Private        con un evento o un piano Regional, il riquadro nella colonna a destra (CoachPrivate.cs)
 //   fine partita   una riga sotto il riquadro della mod: "Event Coach: 3/6 today", o perché la partita non conta (GameUi)
 // Le schermate (Today, Stats, Setup) stanno in una pagina tutta nostra sopra a tutto, con lo sfondo di legno di Batsu:
 // il menu di Batsu sotto resta com'è e non riceve i clic. Back (o Esc) la chiude.
@@ -22,7 +22,7 @@ namespace OPTCGTrainer
     {
         static HostJoinScript host;
         static float nextLook;
-        static GameObject root, menuButton, settingsButton, privateBox;
+        static GameObject root, menuButton, settingsButton;
         static RectTransform page;
         static TextMeshProUGUI menuStatus, settingsStatus;
         static string tab = "today";
@@ -32,7 +32,7 @@ namespace OPTCGTrainer
         static CoachState state;
         static float stateAt = -999;
         static bool dirty = true;
-        static int version, privateDrawn = -1, storeSeen = -1, pageVersion = -1;
+        static int version, storeSeen = -1, pageVersion = -1;
         static bool redraw;   // la pagina va rifatta (un clic, una scheda nuova)
 
         internal static CoachState State
@@ -96,8 +96,7 @@ namespace OPTCGTrainer
             }
             bool home = host != null && host.go_Settings != null && host.go_Settings.activeInHierarchy && !ReplayRoom.Active;
             bool inPrivate = !GameUi.InGame && host != null && host.go_IPAddress != null && host.go_IPAddress.activeInHierarchy
-                && host.go_OPBounty != null && host.go_OPBounty.activeInHierarchy && !IsOpen
-                && Plugin.HideMultiplayerExtras.Value && !ReplayRoom.Active;
+                && host.go_OPBounty != null && host.go_OPBounty.activeInHierarchy && !IsOpen && !ReplayRoom.Active;
             // Refresh on the first frame of a page change. Keep polling event data at the usual rate.
             if (Time.realtimeSinceStartup < nextLook && home == wasHome && inPrivate == wasPrivate
                 && settingsShown == wasSettings) return;
@@ -161,7 +160,7 @@ namespace OPTCGTrainer
 
         static bool TMP_DropdownOpen() => root != null && root.GetComponentsInChildren<TMP_Dropdown>(true).Any(d => d.IsExpanded);
 
-        // ---- i pulsanti nel menu e in Settings, il riquadro in Private ----
+        // ---- i pulsanti nel menu e in Settings ----
 
         static void TryBuild()
         {
@@ -272,119 +271,6 @@ namespace OPTCGTrainer
             var resLocal = (Vector2)canvas.transform.InverseTransformPoint(res.TransformPoint(res.rect.center));
             float k = ((RectTransform)host.go_SettingsBackButton.transform).rect.height / 110f; // quanto vale un pixel del disegno qui
             ((RectTransform)settingsButton.transform).anchoredPosition = resLocal + new Vector2(0, 192 * k);
-        }
-
-        // ---- il riquadro nella schermata Private (disegno coach-e-private) ----
-
-        static void UpdatePrivateBox(CoachState st, bool inPrivate)
-        {
-            var plan = CoachRegional.Plan;
-            if (inPrivate && !privateWasOpen)
-            {
-                AdvanceMentalQuote();
-                if (Account.Linked) CoachSync.PullSoon();
-            }
-            privateWasOpen = inPrivate;
-            bool show = inPrivate && (st != null || plan != null) && host.go_DeckSelector != null;
-            if (!show) { if (privateBox != null) privateBox.SetActive(false); return; }
-            if (privateBox == null)
-            {
-                try { BuildPrivateBox(); }
-                catch (Exception e) { Plugin.Log.LogWarning("coach: riquadro in Private non fatto: " + e.Message); return; }
-            }
-            privateBox.SetActive(true);
-            if (privateDrawn != version || privateRegionalDrawn != CoachRegional.Version)
-            {
-                privateDrawn = version;
-                privateRegionalDrawn = CoachRegional.Version;
-                var box = (RectTransform)privateBox.transform;
-                foreach (Transform child in box) UnityEngine.Object.Destroy(child.gameObject);
-                if (plan != null) DrawPrivateRegional(box, plan); else DrawPrivate(box, st);
-            }
-        }
-
-        static bool privateWasOpen;
-
-        static void BuildPrivateBox()
-        {
-            // misure e posto dal selettore del mazzo (nel disegno: 263, 194, 292×52; il riquadro: 196, 286, 428×246)
-            var deck = (RectTransform)host.go_DeckSelector.transform;
-            var canvas = (RectTransform)deck.GetComponentInParent<Canvas>().rootCanvas.transform;
-            var c = new Vector3[4];
-            deck.GetWorldCorners(c);
-            Vector2 topLeft = canvas.InverseTransformPoint(c[1]), topRight = canvas.InverseTransformPoint(c[2]);
-            float k = (topRight.x - topLeft.x) / 292f;
-            privateBox = new GameObject("OPTCGTrainerCoachToday", typeof(RectTransform));
-            var rt = (RectTransform)privateBox.transform;
-            rt.SetParent(canvas, false);
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0, 1);
-            rt.sizeDelta = new Vector2(428, 286);
-            rt.localScale = new Vector3(k, k, 1);
-            rt.anchoredPosition = topLeft + new Vector2(-67 * k, -68 * k);
-            privateDrawn = -1;
-        }
-
-        static void DrawPrivate(RectTransform box, CoachState st)
-        {
-            const float X = -196, Y = -286; // le posizioni del disegno, spostate nel riquadro
-            var bg = CoachLook.Box(box, 0, 0, 428, 286, new Color(CoachLook.Panel.r, CoachLook.Panel.g, CoachLook.Panel.b, 0.94f), 6, true);
-            CoachLook.Frame(box, 0, 0, 428, 286, CoachLook.PanelLine, 2);
-            CoachLook.Hot(box, 0, 0, 428, 286, () => Open("today"));
-            CoachLook.Caps(box, 220 + X, 304 + Y, 300, "TODAY · " + Safe(Coach.Short(st.ev.name, 18).ToUpperInvariant()), 14, TextAlignmentOptions.TopLeft, false);
-            CoachLook.Write(box, 420 + X, 303 + Y, 184, 20, Days(st.daysToEvent) + (st.daysToEvent > 0 ? " left" : ""), 15, CoachLook.Label, false, TextAlignmentOptions.TopRight);
-            CoachLook.Write(box, 218 + X, 318 + Y, 200, 70,
-                st.todayTarget > 0 ? $"<size=64>{st.todayCount}</size><size=38><color=#9aa6c2> / {st.todayTarget}</color></size><size=22><color=#c9d1e3>  games</color></size>"
-                    : $"<size=64>{st.todayCount}</size><size=22><color=#c9d1e3>  {(st.todayCount == 1 ? "game" : "games")}</color></size>",
-                22, Color.white, true, TextAlignmentOptions.BottomLeft, true);
-            var (top, under) = TodayMessage(st, true);
-            CoachLook.Write(box, 400 + X, 338 + Y, 204, 28, top, 21, CoachLook.Gold, true, TextAlignmentOptions.TopRight, true);
-            CoachLook.Write(box, 400 + X, 366 + Y, 204, 20, under, 15, CoachLook.Label, false, TextAlignmentOptions.TopRight);
-            int n = Mathf.Min(st.todayTarget, 6);
-            for (int i = 0; i < n; i++)
-            {
-                bool on = i < st.todayCount;
-                float x = 220 + X + i * 66;
-                CoachLook.Box(box, x, 392 + Y, 58, 58, on ? CoachLook.Gold : CoachLook.Plan, 6);
-                if (on) CoachLook.Picture(box, CoachLook.Check, x + 12, 392 + Y + 12, 34, 34);
-            }
-            // più di 6: le altre come "+7", sotto l'ultima casella (dentro il riquadro)
-            if (st.todayTarget > 6) CoachLook.Write(box, 220 + X + 5 * 66, 392 + Y + 60, 58, 18, "+" + (st.todayTarget - 6), 13, CoachLook.Label, true, TextAlignmentOptions.TopRight);
-            // gli ultimi 7 giorni, piccoli
-            CoachLook.Picture(box, CoachLook.Flame, 218 + X, 470 + Y, 24, 28);
-            var last = st.days.Where(d => !d.future).Skip(Math.Max(0, st.days.Count(d => !d.future) - 7)).ToList();
-            for (int i = 0; i < last.Count; i++) SmallDay(box, 256 + X + i * 28, 474 + Y, 22, last[i]);
-            CoachLook.Write(box, 256 + X + last.Count * 28 + 6, 471 + Y, 200, 26, st.streak == 1 ? "1-day streak" : st.streak + "-day streak", 19, Color.white, true, TextAlignmentOptions.TopLeft, true);
-            // solo quelle di oggi: una vecchia di cui non ricordi l'esito non deve restare lì per sempre (in Today ci sono tutte)
-            int noResult = st.todayGames.Count(g => g.why == null && g.result == "o");
-            var gone = GoneFormat(st.ev);
-            if (gone != null) CoachLook.Write(box, 220 + X, 504 + Y, 390, 20, $"Format {Safe(gone)} is no longer in OPTCGSim · change it in Setup ›", 14, CoachLook.Warn);
-            else if (noResult > 0) CoachLook.Write(box, 220 + X, 504 + Y, 390, 20, $"{Coach.N(noResult, "game")} without a result · set it in Event Coach ›", 14, CoachLook.Gold);
-            else CoachLook.Write(box, 220 + X, 504 + Y, 390, 20, $"Pass level {st.level} / {Coach.Levels} · open Event Coach ›", 14, CoachLook.Label);
-            CoachFeelings.DrawSequence(box, 24, 215, 380, st);
-            DrawPrivateQuote(box, 250);
-            bg.transform.SetAsFirstSibling();
-        }
-
-        // un giorno in piccolo: oro = numero fatto, a righe = riposo, oggi con il bordo e mezzo pieno
-        static void SmallDay(Transform parent, float x, float y, float s, CoachDay d)
-        {
-            if (d.rest)
-            {
-                CoachLook.Box(parent, x, y, s, s, CoachLook.RestA, 3);
-                CoachLook.Stripes(parent, x, y, s, s, CoachLook.RestB);
-            }
-            else if (d.Met) CoachLook.Box(parent, x, y, s, s, CoachLook.Gold, 3);
-            else
-            {
-                CoachLook.Box(parent, x, y, s, s, CoachLook.Plan, 3);
-                if (d.isToday && d.target > 0 && d.record.games > 0)
-                {
-                    float f = Mathf.Clamp01(d.record.games / (float)d.target);
-                    CoachLook.Box(parent, x, y + s * (1 - f), s, s * f, CoachLook.PartGold, 3);
-                }
-            }
-            if (d.isToday) CoachLook.Frame(parent, x - 2, y - 2, s + 4, s + 4, Color.white, 2);
         }
 
         /// La riga a fine partita, sotto il riquadro della mod: quanto manca oggi, o perché questa partita non conta; e la

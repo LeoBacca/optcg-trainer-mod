@@ -93,12 +93,14 @@ namespace OPTCGTrainer
             CoachStore.Version++;
         }
 
-        internal static void DrawSequence(RectTransform parent, float x, float y, float width, CoachState st)
-        {
-            var moods = st?.todayGames.Select(game => game.added || game.imported ? null : game.ids.AsEnumerable().Reverse()
-                .Select(id => Store.LoadMatch(id).coachMood).FirstOrDefault(value => !string.IsNullOrEmpty(value)));
-            DrawMoods(parent, x, y, width, moods);
-        }
+        /// Gli umori delle partite di oggi nel sim, in ordine (null = una partita senza umore). Quelle che non contano solo se ne hanno uno.
+        internal static IEnumerable<string> TodayMoods(CoachState st) =>
+            st?.todayGames.Select(game => (counts: game.why == null, mood: game.added || game.imported ? null : game.ids.AsEnumerable().Reverse()
+                .Select(id => Store.LoadMatch(id).coachMood).FirstOrDefault(value => !string.IsNullOrEmpty(value))))
+                .Where(game => game.counts || game.mood != null).Select(game => game.mood);
+
+        internal static void DrawSequence(RectTransform parent, float x, float y, float width, CoachState st) =>
+            DrawMoods(parent, x, y, width, TodayMoods(st));
 
         internal static void DrawMoods(RectTransform parent, float x, float y, float width, IEnumerable<string> orderedMoods)
         {
@@ -114,11 +116,28 @@ namespace OPTCGTrainer
             float left = x + 96;
             foreach (string mood in visible)
             {
-                int index = Array.IndexOf(Keys, mood);
-                if (index >= 0) Icon(parent, index, left, y, size);
-                else CoachLook.Circle(parent, left + size / 2, y + size / 2, size * .65f, CoachLook.Dim, true);
+                Mood(parent, mood, left, y, size);
                 left += size + gap;
             }
+        }
+
+        /// Gli stessi nel riquadro in Private: più piccoli, e finiscono a destra.
+        internal static void DrawMoodsRight(RectTransform parent, float x, float y, float width, IEnumerable<string> orderedMoods)
+        {
+            const float size = 26, step = 33;
+            CoachLook.Caps(parent, x, y + 5, 140, "Moods today", 13);
+            var visible = orderedMoods?.TakeLast((int)((width - 140) / step)).ToList();
+            if (visible == null || visible.Count == 0)
+                CoachLook.Write(parent, x + width - 200, y + 3, 200, 22, "No games yet", 15, CoachLook.Label, false, TextAlignmentOptions.TopRight);
+            else for (int i = 0; i < visible.Count; i++)
+                Mood(parent, visible[i], x + width - size - (visible.Count - 1 - i) * step, y, size);
+        }
+
+        static void Mood(RectTransform parent, string mood, float x, float y, float size)
+        {
+            int index = Array.IndexOf(Keys, mood);
+            if (index >= 0) Icon(parent, index, x, y, size);
+            else CoachLook.Circle(parent, x + size / 2, y + size / 2, size * .65f, CoachLook.Dim, true);
         }
     }
 }

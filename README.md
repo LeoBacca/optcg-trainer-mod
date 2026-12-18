@@ -37,8 +37,10 @@ Open it from *Settings › EVENT COACH* (once your event is set, it's in the mai
 - *Today*: today's games, your streak of days (rest days you plan don't break it) and a 20-level pass up to EVENT READY.
 - *Stats*: a calendar of the games you played, win rate going first and second, **your decks** (win rate of every
   leader you played: click one to see its matchups), matchups by opponent leader, games per week against your plan.
-- Today's goal is right there on the Private screen, and at the end of each game a line tells you if it counted, with
-  three buttons: **WON · LOST · DON'T COUNT**. The result read from the log is already lit: click to change it.
+- The Private screen shows today's goal and your streak in its right column. With a Regional plan the matchup targets, your sleep and
+  the moods of the day are there too. Click a part of it to open that page of the coach.
+- At the end of each game a line tells you if it counted, with three buttons: **WON · LOST · DON'T COUNT**. The result read from
+  the log is already lit: click to change it.
 - Lost the connection, or the game froze? The game still counts, and in *Today* you say if you **won or lost** it.
   *Edit* fixes a wrong result, and *+ Add game* adds a game the mod didn't record.
 - Your opponent left in the middle of a game? It's a win, and it counts (before 0.5.0 it was dropped as Solo v Self).
@@ -55,7 +57,7 @@ no logs), so the extension can show it, and downloads the games you logged there
 
 ![Event Coach statistics](docs/images/coach.jpg)
 
-![Today's goal on the Private screen](docs/images/coach-private.jpg)
+![Today's goal and the matchup targets on the Private screen](docs/images/coach-private.jpg)
 
 **Notes while you play.** *Add note* opens a box over the log: write what you're thinking
 (*"maybe I shouldn't have played X here"*). The note is pinned to that exact moment of the game, even if the game goes on
