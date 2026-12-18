@@ -56,6 +56,12 @@ namespace OPTCGTrainer
             if (opBountyToggle != null) SetHidden(opBountyToggle, on);
         }
 
+        /// La mod si blocca (ProGate): torna tutto com'è nel sim.
+        internal static void Off()
+        {
+            foreach (var go in hidden.Keys.ToList()) if (go != null) SetHidden(go, false);
+        }
+
         static void SetHidden(GameObject go, bool hide)
         {
             var group = go.GetComponent<CanvasGroup>();

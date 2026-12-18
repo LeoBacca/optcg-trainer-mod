@@ -33,6 +33,8 @@ namespace OPTCGTrainer
         internal static string Site => Plugin.SiteUrl.TrimEnd('/');
         internal static bool Linked => account != null && account.token != null && account.site == Site;
         internal static string Nickname => Linked ? account.nickname : null;
+        /// Il collegamento di adesso (un oggetto nuovo a ogni collegamento), o null: ProGate ci riconosce quando cambia.
+        internal static AccountFile Current => Linked ? account : null;
 
         static readonly Regex UserCode = new Regex("^[A-Z]{4}-[A-Z]{4}$");
         static readonly Regex ReplayQuery = new Regex(@"[?&]r=([A-Za-z0-9]{10})(?:$|[^A-Za-z0-9])");
@@ -303,7 +305,6 @@ namespace OPTCGTrainer
             account = Store.LoadAccount();
             if (account != null && account.site != Site)
                 Plugin.Log.LogInfo($"il token è per {account.site}, la mod adesso usa {Site}: da ricollegare");
-            Kick(); // carica quello che era rimasto indietro l'ultima volta
         }
 
         internal static void OpenReplay(string replayId) => Open(Site + "/?r=" + Uri.EscapeDataString(replayId));
@@ -390,9 +391,17 @@ namespace OPTCGTrainer
         /// Carica in sottofondo tutto quello che manca (log e note). Se sta già caricando, ripassa alla fine.
         internal static void Kick()
         {
-            if (!Linked) return;
+            if (!Linked || !ProGate.On) return;
             if (uploading) { again = true; return; }
             Plugin.Instance.StartCoroutine(UploadAll());
+        }
+
+        /// La mod si è accesa (ProGate, anche all'avvio): si carica quello che era rimasto indietro, comprese le partite e le note
+        /// che il sito ha rifiutato mentre l'account non era Pro.
+        internal static void Resume()
+        {
+            later.Clear();
+            Kick();
         }
 
         static IEnumerator UploadAll()
@@ -406,7 +415,7 @@ namespace OPTCGTrainer
                     LastError = null;
                     foreach (var m in Store.ToUpload(Site))
                     {
-                        if (!Linked) yield break;
+                        if (!Linked || !ProGate.On) yield break;
                         if (later.Contains(m.id)) continue;
                         if (m.replayId == null) yield return UploadLog(m);
                         if (m.replayId != null && m.PendingNotes > 0) yield return UploadNotes(m);
@@ -469,8 +478,9 @@ namespace OPTCGTrainer
                 yield return req.Send();
                 if (req.Status == 401) { Unlinked(); yield break; }
                 if (!req.Ok && Temporary(req.Status)) { LastError = Unreachable(req); yield break; }
-                // una risposta strana: la nota resta da caricare (l'ha scritta il giocatore), si riprova al prossimo avvio
-                if (!req.Ok && req.Status != 400 && req.Status != 403 && req.Status != 404) { later.Add(m.id); yield break; }
+                // una risposta strana, o un 403 (l'account può non essere più Pro): la nota resta da caricare (l'ha scritta il
+                // giocatore), si riprova al prossimo avvio o quando l'account torna Pro
+                if (!req.Ok && req.Status != 400 && req.Status != 404) { later.Add(m.id); yield break; }
                 // caricata, oppure il sito non la vorrà mai (replay cancellato, riga fuori dal log, troppe note): non si riprova
                 if (!req.Ok) Plugin.Log.LogWarning($"nota scartata dal sito: {req.Status} {req.Problem}");
                 note.uploaded = true;
@@ -507,7 +517,8 @@ namespace OPTCGTrainer
         // niente rete, sito sovraccarico o in manutenzione: problemi che passano da soli
         static bool Temporary(int status) => status == 0 || status == 429 || status >= 500;
 
-        static string Unreachable(Request req) => req.Status == 0 ? "Couldn't reach OPTCG Trainer. Check your internet." : "OPTCG Trainer is busy right now. It'll retry later.";
+        static string Unreachable(Request req) => Unreachable(req.Status);
+        internal static string Unreachable(int status) => status == 0 ? "Couldn't reach OPTCG Trainer. Check your internet." : "OPTCG Trainer is busy right now. It'll retry later.";
 
         // il nome del file del sim è l'ora UTC della partita: 2026-11-07T11.48.39.8988538-<id>.log → millisecondi
         static string PlayedAt(string logName)
@@ -552,6 +563,7 @@ namespace OPTCGTrainer
                     Status = web.result == UnityWebRequest.Result.ConnectionError ? 0 : (int)web.responseCode;
                     try { Body = JObject.Parse(web.downloadHandler.text); } catch { Body = new JObject(); }
                     Problem = (string)Body["error"] ?? (Status == 0 ? web.error : "HTTP " + Status);
+                    if (Status == 403) ProGate.CheckNow(); // può voler dire «serve il Pro»: lo dice /api/me
                 }
             }
         }

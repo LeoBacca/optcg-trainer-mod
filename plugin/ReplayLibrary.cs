@@ -195,6 +195,14 @@ namespace OPTCGTrainer
             if (inputTextMat != null) { UnityEngine.Object.Destroy(inputTextMat); inputTextMat = null; }
         }
 
+        /// La mod si blocca (ProGate, quindi nessun replay aperto): via l'elenco e il suo pulsante nel menu. Da sbloccata FollowMenu lo rifà.
+        internal static void Off()
+        {
+            Close();
+            if (entry != null) UnityEngine.Object.Destroy(entry);
+            entry = null;
+        }
+
         internal static void OpenShared(string linkOrId)
         {
             string trimmed = (linkOrId ?? "").Trim();

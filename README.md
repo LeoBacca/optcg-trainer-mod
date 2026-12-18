@@ -20,6 +20,10 @@ Step-by-step guide with pictures: **[optcgtrainer.com/mod](https://optcgtrainer.
 4. In the main menu press the blue **OPTCG TRAINER** button. Your browser opens OPTCG Trainer: check the code is the same
    you see in the sim and press **Link**. You do this once.
 
+**The account you link needs Pro access.** Without it the mod pauses: OPTCGSim works as if the mod wasn't there, and the main menu
+shows a small notice with *Get Pro* and *Check again*. Nothing is deleted: your notes, games and coach data are back as soon as
+the account is Pro again. Updating the mod works either way.
+
 That's it. Play as usual. (Prefer manual install? The full zip is on [optcgtrainer.com/mod](https://optcgtrainer.com/mod) too, and attached to every release.)
 
 ## What you get
@@ -101,6 +105,7 @@ The mod only reads that code: it never talks to OPBounty. And the mod keeps its 
 - It doesn't change the rules, the cards, the network or anything that decides a game. It only adds buttons and panels on your screen.
 - It never writes into OPTCGSim's own game log.
 - It talks to `optcgtrainer.com` only after you link your account: it uploads your game logs (with the game type) and your notes, nothing else.
+  Every 6 hours it also asks if your account is Pro (without internet the last answer is good for 7 days).
   The link can be removed any time from OPTCG Trainer → Settings → *OPTCGSim linked*.
 - When OPTCGSim starts it asks GitHub (this page) if there's a newer version of the mod. It sends nothing about you or your games.
 - The code is all here: read it, build it yourself if you prefer.

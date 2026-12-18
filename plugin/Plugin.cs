@@ -8,6 +8,7 @@
 //   Event Coach      un piano di partite per un torneo: Setup da Settings, Today e Stats, il riquadro in Private, la riga a fine
 //                    partita (CoachUi.cs e le altre Coach*.cs; i calcoli in Coach.cs, i file in CoachStore.cs e CoachFiles.cs)
 //   sim aggiornato   la mod torna da sola quando il patcher di Batsu riapre il sim nuovo (SimUpdate.cs)
+//   blocco           senza un account Pro collegato resta solo il pulsante del menu, con un avviso (ProGate.cs, la regola in ProRule.cs)
 // Non cambia le regole né la rete del sim: aggiunge interfaccia, legge il log, scrive solo file suoi (Store.cs).
 using System;
 using System.Linq;
@@ -36,14 +37,17 @@ namespace OPTCGTrainer
         internal static string SiteUrl => SiteUrlOverride ?? site.Value;
         static int missingHooks;
         GUIStyle warning, updateButton;
-        // i pezzi della mod che girano a ogni fotogramma, ognuno per conto suo: se uno va in errore (versione nuova del sim) gli altri continuano
-        static readonly (string name, Action tick)[] Ticks =
+        // i pezzi della mod che girano a ogni fotogramma, ognuno per conto suo: se uno va in errore (versione nuova del sim) gli altri continuano.
+        // off: quelli che girano solo con la mod accesa (ProGate); quando si blocca, off toglie dal sim quello che ci avevano messo
+        static readonly (string name, Action tick, Action off)[] Ticks =
         {
-            ("menu", MenuButton.FollowSource), ("partita", GameUi.Tick), ("disegno", BoardDraw.Tick), ("telecomando", DevCommands.Tick), ("multiplayer", CleanMultiplayer.Tick),
-            ("incolla", PasteCode.Tick), ("coach", CoachStore.Tick), ("schermate del coach", CoachUi.Tick), ("coach sul sito", CoachSync.Tick),
-            ("replay room", ReplayRoom.Tick),
+            ("menu", MenuButton.FollowSource, null), ("pro", ProGate.Tick, null), ("telecomando", DevCommands.Tick, null),
+            ("partita", GameUi.Tick, GameUi.Off), ("disegno", BoardDraw.Tick, BoardDraw.Off), ("multiplayer", CleanMultiplayer.Tick, CleanMultiplayer.Off),
+            ("incolla", PasteCode.Tick, PasteCode.Off), ("coach", CoachStore.Tick, () => { }), ("schermate del coach", CoachUi.Tick, CoachUi.Off),
+            ("coach sul sito", CoachSync.Tick, CoachSync.Off), ("replay room", ReplayRoom.Tick, ReplayLibrary.Off),
         };
         readonly string[] lastError = new string[Ticks.Length];
+        readonly bool[] running = new bool[Ticks.Length];
 
         // Tutto quello che la mod usa del sim, in un posto solo: a ogni versione nuova si guarda qui se qualcosa è sparito.
         static readonly (string type, string member)[] Hooks =
@@ -199,8 +203,7 @@ namespace OPTCGTrainer
             // (in un metodo a parte: se un giorno UpdateCheckScript sparisce, qui c'è solo un'eccezione e Awake va avanti)
             try { SimUpdate.BeginIfChecking(); }
             catch (Exception e) { Log.LogWarning("aggiornamento del sim: " + e.Message); }
-            try { Match.RecoverLeftovers(); } catch (Exception e) { Log.LogWarning("recupero delle partite: " + e.Message); }
-            Account.Init();
+            Account.Init(); // il resto (partite rimaste indietro, caricamento) parte quando ProGate accende la mod
             SceneManager.sceneLoaded += (scene, mode) =>
             {
                 SimUpdate.SceneLoaded(scene);
@@ -246,7 +249,14 @@ namespace OPTCGTrainer
         {
             for (int i = 0; i < Ticks.Length; i++)
             {
-                try { Ticks[i].tick(); }
+                try
+                {
+                    var (_, tick, off) = Ticks[i];
+                    bool was = running[i];
+                    running[i] = off == null || ProGate.On;
+                    if (running[i]) tick();
+                    else if (was) off();
+                }
                 catch (Exception e)
                 {
                     // un errore della mod non deve mai fermare il sim: si scrive nel log (la prima volta, poi ogni tanto) e si va avanti

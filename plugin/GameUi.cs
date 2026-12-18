@@ -52,10 +52,18 @@ namespace OPTCGTrainer
         /// Si sta scrivendo una nota: il sim non deve leggere i tasti (H ordina la mano, T il trash).
         internal static bool Typing => panel != null && panel.activeInHierarchy && input != null && input.isFocused;
 
+        /// La mod si blocca (ProGate, nel menu principale): via tutto quello che sta nella schermata di gioco. Da sbloccata Tick lo rifà.
+        internal static void Off()
+        {
+            if (game != null) ApplyFocus(false);
+            foreach (var go in new[] { noteButton, focusButton, endBox, panel, ShareShot.Button }) if (go != null) UnityEngine.Object.Destroy(go);
+            noteButton = null; // senza, il mouse e i tasti sono solo del sim (Over, in fondo)
+            InGame = false;
+            game = null;
+        }
+
         internal static void Tick()
         {
-            // nel menu principale la finestra torna normale (Focus mode resta ricordato: alla prossima partita torna a schermo intero)
-            if (Plugin.WindowBeforeFocus.Value != "" && MenuButton.Instance != null && MenuButton.Instance.activeInHierarchy) Fullscreen(false);
             if (game == null)
             {
                 if (Time.realtimeSinceStartup < nextFind) return;
@@ -503,7 +511,7 @@ namespace OPTCGTrainer
             else if (m.replayId == null)
             {
                 top = "UPLOADING TO";
-                status = Account.LastError ?? (Account.Later(m) ? "Not saved yet: it will retry the next time you open OPTCGSim."
+                status = Account.LastError ?? (Account.Later(m) ? "Not saved yet: the game is safe on your PC, it will retry later."
                     : $"Saving this game to {Safe(Account.Nickname)}'s account…");
             }
             else
@@ -619,6 +627,7 @@ namespace OPTCGTrainer
             // Let Unity finish the board cleanup and network shutdown before building a replay board.
             yield return null;
             yield return new WaitForEndOfFrame();
+            if (!ProGate.On) yield break; // tornando al menu la mod si è bloccata
             string result = ReplayRoom.Open(path);
             if (!ReplayRoom.Active)
             {

@@ -109,6 +109,16 @@ namespace OPTCGTrainer
             TickGame();
         }
 
+        /// La mod si blocca (ProGate): via il disegno e la casella in Settings. Da sbloccata Tick li rifà.
+        internal static void Off()
+        {
+            Clear();
+            CancelPress();
+            foreach (var go in new[] { overlay, settingsToggleObj, settingsHint != null ? settingsHint.gameObject : null }) if (go != null) UnityEngine.Object.Destroy(go);
+            overlay = null;
+            host = null;
+        }
+
         // ---- disegno in partita ----
 
         static void TickGame()

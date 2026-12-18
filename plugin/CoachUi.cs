@@ -133,6 +133,15 @@ namespace OPTCGTrainer
             UpdatePrivateBox(st, inPrivate);
         }
 
+        /// La mod si blocca (ProGate): via le schermate, i due pulsanti e il riquadro in Private. Da sbloccata Tick li rifà.
+        internal static void Off()
+        {
+            Close();
+            foreach (var go in new[] { root, menuButton, settingsButton, privateBox }) if (go != null) UnityEngine.Object.Destroy(go);
+            root = menuButton = settingsButton = privateBox = null;
+            host = null;
+        }
+
         static void SetText(TMP_Text t, string text) { if (t != null && t.text != text) t.text = text; }
 
         // la riga sopra il pulsante: corta (sopra c'è poco posto, in Settings ci sono le caselle di Batsu accanto)

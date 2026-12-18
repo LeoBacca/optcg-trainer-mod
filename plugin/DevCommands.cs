@@ -35,6 +35,8 @@
 //                         piene; gli esiti di oggi una lettera per partita, es. "coach fake 6 4 wol" (o = senza esito)
 //   coach sync            le partite segnate nell'estensione di Chrome (scaricate dal sito) e scarica adesso
 //   coach stop            ferma l'evento e lo mette in archivio; "coach archive" elenca l'archivio
+//   pro [check]           il blocco (ProGate): mod accesa o no, l'ultima risposta del sito; "pro check" la chiede adesso
+//   pro now <yyyy-MM-dd HH:mm>|off   un'ora UTC finta, solo per il blocco (accesso finito, 7 giorni senza rete)
 //   card <giocatore> <n>  un clic del sim sulla carta n della mano (da 0): gioca, sceglie (per avere log con carte giocate)
 //   env                   le variabili DOORSTOP_* del processo (quelle che erediterebbe un sim aperto da qui)
 //   updatetest <ps1> [keepenv]  prova dell'aggiornamento del sim (tools\prova-aggiornamento.ps1): fa partire SimUpdate come al
@@ -187,6 +189,12 @@ namespace OPTCGTrainer
                     for (int i = 0; i < pts.Length; i++) pts[i] = new Vector2(float.Parse(coords[i * 2], CultureInfo.InvariantCulture), float.Parse(coords[i * 2 + 1], CultureInfo.InvariantCulture));
                     return BoardDraw.DevDraw(pts);
                 case "account": return AccountCmd(arg);
+                case "pro":
+                    if (arg == "check") ProGate.CheckNow();
+                    else if (arg == "now off") ProGate.FakeNow = null;
+                    else if (arg.StartsWith("now ")) ProGate.FakeNow = DateTime.ParseExact(arg.Substring(4), "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+                    else if (arg != "") return "uso: pro | pro check | pro now <yyyy-MM-dd HH:mm>|off";
+                    return ProGate.Describe();
                 case "env":
                     return string.Join("\n", Environment.GetEnvironmentVariables().Keys.Cast<string>().Where(k => k.StartsWith("DOORSTOP", StringComparison.OrdinalIgnoreCase))
                         .OrderBy(k => k).Select(k => k + "=" + Environment.GetEnvironmentVariable(k)).DefaultIfEmpty("nessuna variabile DOORSTOP_*"));

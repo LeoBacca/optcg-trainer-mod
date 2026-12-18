@@ -1,6 +1,7 @@
 // I file della mod, tutti in %LOCALAPPDATA%\OPTCGTrainer (fuori dalla cartella del sim: il suo aggiornamento cancella
 // tutto quello che trova lì dentro, CombatLogs compresi).
 //   account.json             il collegamento al sito: indirizzo, token del dispositivo, nickname
+//   pro.json                 l'ultima risposta del sito alla domanda «questo account è Pro?», firmata (ProRule.cs)
 //   matches\<id>.json        una partita: il suo log, le note scritte giocando, se e dove è stata caricata
 //   logs\<nome del log>      la copia di ogni log finito
 //   coach.json               l'Event Coach: l'evento, l'archivio, i log di CombatLogs\AutoSaved letti dalla mod (CoachStore.cs)
@@ -61,6 +62,7 @@ namespace OPTCGTrainer
         internal static string Logs => Dir("logs");
         static string Matches => Dir("matches");
         static string AccountPath => Path.Combine(Root, "account.json");
+        static string ProPath => Path.Combine(Root, "pro.json");
 
         static string Dir(string name)
         {
@@ -85,6 +87,7 @@ namespace OPTCGTrainer
         // si scrive in un file accanto e poi lo si mette al posto giusto: se il sim si chiude a metà, il file vecchio resta intero
         internal static void Save(string path, object value)
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)); // il primo file della mod (il collegamento) può arrivare prima della cartella
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, JsonConvert.SerializeObject(value, Formatting.Indented));
             if (!File.Exists(path)) { File.Move(tmp, path); return; }
@@ -94,7 +97,9 @@ namespace OPTCGTrainer
 
         internal static AccountFile LoadAccount() => Load<AccountFile>(AccountPath);
         internal static void SaveAccount(AccountFile a) => Save(AccountPath, a);
-        internal static void ForgetAccount() { if (File.Exists(AccountPath)) File.Delete(AccountPath); }
+        internal static void ForgetAccount() { foreach (var path in new[] { AccountPath, ProPath }) if (File.Exists(path)) File.Delete(path); }
+        internal static ProAnswer LoadPro() => Load<ProAnswer>(ProPath);
+        internal static void SavePro(ProAnswer a) => Save(ProPath, a);
 
         // una partita è un oggetto solo per tutta la mod: lo schermo e il caricamento in sottofondo vedono le stesse modifiche
         static readonly Dictionary<string, MatchFile> cache = new Dictionary<string, MatchFile>();

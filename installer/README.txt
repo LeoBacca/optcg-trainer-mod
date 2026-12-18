@@ -10,6 +10,8 @@ INSTALL
 5. In the main menu press the blue OPTCG TRAINER button: your browser opens
    OPTCG Trainer, check the code is the same you see in the sim and press Link.
    You do it once.
+   The account needs Pro access: without it the mod pauses and OPTCGSim works as if the mod wasn't
+   there. Your notes, games and coach data stay safe and come back when the account is Pro again.
 
 IN A GAME
 - Add note: write what you're thinking ("maybe I shouldn't have played X").

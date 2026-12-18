@@ -28,7 +28,8 @@ namespace OPTCGTrainer
         /// Il sim sta rifacendo un turno (GameStateStepTurnDirection): il log che butta via è solo un pezzo di partita.
         internal static bool Restarting;
 
-        static ReplayEvidenceJournal Journal(GameplayLogicScript game) => game != null ? JournalRef(game) : null;
+        // con la mod bloccata (ProGate) è come se il sim non scrivesse nessun log: gli agganci in fondo non registrano niente
+        static ReplayEvidenceJournal Journal(GameplayLogicScript game) => game != null && ProGate.On ? JournalRef(game) : null;
 
         /// La partita della mod per il log che il sim sta scrivendo adesso (la crea alla prima richiesta).
         internal static MatchFile ForGame(GameplayLogicScript game)

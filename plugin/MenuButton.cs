@@ -1,7 +1,8 @@
 // Il pulsante OPTCG TRAINER nel menu principale del sim: una copia del pulsante "Patch Notes" di Batsu, blu, con il logo
 // grande che esce dal bordo sinistro (versione A, scelta da Leo); sta a specchio di Patch Notes, sopra "Deck Editor".
 // Un clic apre il sito; se il sim non è ancora collegato all'account, fa partire il collegamento (le pagine del sito dicono
-// di usare questo pulsante). Sotto, una riga piccola dice lo stato. Se il pulsante di Batsu non si trova, non compare.
+// di usare questo pulsante). Sopra, una riga piccola dice a chi è collegato, o offre l'aggiornamento; il resto (invito a
+// collegarsi, codice, errori) lo dice l'avviso di ProGate. Se il pulsante di Batsu non si trova, non compare.
 using System.Collections;
 using TMPro;
 using UnityEngine;
@@ -12,7 +13,7 @@ namespace OPTCGTrainer
     static class MenuButton
     {
         internal static GameObject Instance;
-        static GameObject source;
+        internal static GameObject Source { get; private set; } // Patch Notes
         static TextMeshProUGUI status;
         static Button statusButton;
 
@@ -36,18 +37,17 @@ namespace OPTCGTrainer
         // Batsu accende e spegne i pulsanti del menu uno per uno (HostJoinScript.SetMain): il nostro segue Patch Notes
         internal static void FollowSource()
         {
-            if (Instance == null || source == null) return;
-            bool show = source.activeInHierarchy && !ReplayRoom.Active;
+            if (Instance == null || Source == null) return;
+            bool show = Source.activeInHierarchy && !ReplayRoom.Active;
             if (Instance.activeSelf != show) Instance.SetActive(show);
+            // nel menu principale la finestra torna normale (Focus mode resta ricordato: alla prossima partita torna a schermo intero).
+            // Sta qui e non in GameUi perché vale anche con la mod bloccata
+            if (Instance.activeInHierarchy && Plugin.WindowBeforeFocus.Value != "") GameUi.Fullscreen(false);
             if (status == null || !Instance.activeInHierarchy) return;
-            var text = Account.Linking ? $"Confirm on the website: code <b>{Account.LinkCode}</b>"
-                : Updater.Text != null ? Updater.Text
-                : Account.Linked ? "Linked as <noparse>" + (Account.Nickname ?? "").Replace("</noparse>", "") + "</noparse>"
-                : Account.LastError ?? "Click to link your OPTCG Trainer account";
+            var text = Updater.Text ?? (Account.Linked ? "Linked as <noparse>" + (Account.Nickname ?? "").Replace("</noparse>", "") + "</noparse>" : "");
             if (status.text != text) status.text = text;
             // la riga si clicca solo quando offre l'aggiornamento (o di riprovarlo); se no i clic passano come prima
-            bool clickable = !Account.Linking && Updater.Clickable;
-            if (status.raycastTarget != clickable) status.raycastTarget = statusButton.enabled = clickable;
+            if (status.raycastTarget != Updater.Clickable) status.raycastTarget = statusButton.enabled = Updater.Clickable;
         }
 
         static void Click()
@@ -99,7 +99,7 @@ namespace OPTCGTrainer
                 statusButton.enabled = false;
 
                 Instance = copy;
-                source = patchNotes;
+                Source = patchNotes;
                 if (ReplayRoom.Active) copy.SetActive(false);
                 Plugin.Log.LogInfo("pulsante OPTCG TRAINER aggiunto al menu");
             }

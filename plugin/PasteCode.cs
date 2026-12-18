@@ -51,6 +51,9 @@ namespace OPTCGTrainer
             Plugin.Log.LogInfo("codice di OPBounty messo nel campo della schermata Private");
         }
 
+        /// La mod si blocca (ProGate): da sbloccata, quello che c'è negli appunti vale come vecchio (come all'avvio).
+        internal static void Off() => seen = pending = null;
+
         static string Clipboard()
         {
 #if DEVTOOLS
