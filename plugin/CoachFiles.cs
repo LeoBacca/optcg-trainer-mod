@@ -19,6 +19,7 @@ namespace OPTCGTrainer
     class CoachFile
     {
         public CoachEvent active;
+        public string owner; // l'account del sito (il suo id) a cui si manda lo stato del coach di questo PC (CoachSync.Put)
         public List<ArchivedEvent> archive = new List<ArchivedEvent>();
         public Dictionary<string, GameSummary> imported = new Dictionary<string, GameSummary>(); // per id del log
         public Dictionary<string, string> results = new Dictionary<string, string>();           // l'esito messo a mano: id del log → w o l

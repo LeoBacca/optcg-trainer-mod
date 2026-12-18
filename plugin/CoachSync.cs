@@ -2,7 +2,8 @@
 //   scarica  GET /api/coach/games?since=<rev>   le partite segnate a mano nell'estensione di Chrome (altri sim): in
 //            coach.json (remote), contano nel coach come quelle aggiunte a mano; le lapidi le tolgono
 //   carica   PUT /api/coach/state               lo stato del coach (evento, numeri fissati dei giorni, partite di Batsu
-//            giorno per giorno) che l'estensione somma alle sue partite per mostrare lo stesso obiettivo del giorno
+//            giorno per giorno) che l'estensione somma alle sue partite per mostrare lo stesso obiettivo del giorno.
+//            L'evento che l'account ha già sul sito da un altro PC non si sostituisce, finché qui non se ne imposta uno (Put)
 // Quando: alla partenza, aprendo il coach o Private, dopo una partita, e ogni 5 minuti (scarica); dopo che è cambiato
 // qualcosa nel coach (carica: solo se lo stato è diverso da quello già mandato, al più ogni 10 secondi).
 // Sim non collegato, sito giù o senza queste strade: il coach funziona come prima, niente a schermo (una riga nel log della mod).
@@ -55,7 +56,7 @@ namespace OPTCGTrainer
             if (CoachStore.Version != seenVersion) { seenVersion = CoachStore.Version; pushWanted = true; }
             // il giorno cambia alle 4 e i numeri si fissano senza che arrivi niente di nuovo: ogni tanto si guarda lo stesso
             if (now >= nextCheck) { nextCheck = now + PushCheckEvery; pushWanted = true; }
-            if (pushWanted && !pushing && !pulling && now >= nextPush && !Playing) Push();
+            if (pushWanted && !pushing && !pulling && now >= nextPush && !Playing && Account.UserId != null) Push();
         }
 
         /// L'account è Pro, o lo è di nuovo (ProGate): si riparte come appena collegati (il 403 di prima era perché serviva il Pro).
@@ -119,8 +120,22 @@ namespace OPTCGTrainer
             try
             {
                 int status = 0;
+                var user = Account.UserId;
+                if (CoachStore.Data.owner != user)
+                {
+                    // la prima volta con questo account: se sul sito ha un evento suo, di un altro PC, resta quello
+                    JObject body = null;
+                    yield return Account.Call("GET", "/api/coach/state", null, (s, b) => { status = s; body = b; });
+                    if (status != 200) { pushWanted = true; Problem("GET /api/coach/state", status, ref nextPush); yield break; }
+                    var theirs = (body?["state"] as JObject)?["event"] as JObject;
+                    if (theirs != null && (string)theirs["id"] != (string)(state["event"] as JObject)?["id"])
+                    {
+                        Plugin.Log.LogInfo("coach: questo account ha già un evento sul sito, di un altro PC: resta quello");
+                        yield break;
+                    }
+                }
                 yield return Account.Call("PUT", "/api/coach/state", state, (s, b) => status = s);
-                if (status == 200) { sent = text; Plugin.Log.LogInfo("coach: stato mandato al sito"); }
+                if (status == 200) { sent = text; CoachStore.Own(user); Plugin.Log.LogInfo("coach: stato mandato al sito"); }
                 else { pushWanted = true; Problem("PUT /api/coach/state", status, ref nextPush); }
             }
             finally { pushing = false; }

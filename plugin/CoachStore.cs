@@ -229,6 +229,14 @@ namespace OPTCGTrainer
 
         internal static List<CoachGame> Games() => Coach.Games(Summaries(), TimeZoneInfo.Local, Data.results, Data.remote.games.Values);
 
+        /// Lo stato del coach di questo PC è arrivato sul sito con questo account: da qui in poi è suo (CoachSync.Put).
+        internal static void Own(string user)
+        {
+            if (Data.owner == user) return;
+            Data.owner = user;
+            Save();
+        }
+
         /// Le partite dell'estensione scaricate dal sito (CoachSync): nel file e, se è cambiato qualcosa, le schermate si rifanno.
         internal static void MergeRemote(string site, string account, List<RemoteGame> games, long rev)
         {
@@ -332,6 +340,7 @@ namespace OPTCGTrainer
             ev.restDays = (ev.restDays ?? new List<string>()).Distinct().OrderBy(d => d, StringComparer.Ordinal).ToList();
             ev.targets ??= new Dictionary<string, int>();
             Data.active = ev;
+            Data.owner = Account.UserId;
             Save();
             Version++;
             Plugin.Log.LogInfo($"coach: evento nuovo, {ev.goal} partite dal {ev.start} al {ev.readyBy}");
@@ -351,6 +360,7 @@ namespace OPTCGTrainer
             ev.targets = Coach.KeepPastTargets(old, Coach.DayOf(Now)).targets;
             ev.restDays = (ev.restDays ?? new List<string>()).Distinct().OrderBy(d => d, StringComparer.Ordinal).ToList();
             Data.active = ev;
+            Data.owner = Account.UserId;
             Save();
             Version++;
             Plugin.Log.LogInfo($"coach: evento cambiato, {ev.goal} partite dal {ev.start} al {ev.readyBy}");

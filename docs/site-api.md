@@ -22,7 +22,9 @@ The mod never sees your cookies or your password. You link the sim once, like a 
 - `PUT /api/replays/:id/public` (*Share link*), `GET /api/shared-replays` (which of your replays are public) and `GET /api/replays/:id`
   (*Watch Shared Replay*)
 - from 0.5.0, the Event Coach: `GET /api/coach/games?since=<rev>` (the games you logged by hand in the Chrome extension)
-  and `PUT /api/coach/state` (a summary of your plan: the event, and games, wins and losses for each day; no names, no logs)
+  and `PUT /api/coach/state` (a summary of your plan: the event, and games, wins and losses for each day; no names, no logs).
+  With an account it hasn't sent it to yet, the mod reads `GET /api/coach/state` first: if the account already has an event from
+  another PC, it stays there until you set one up on this PC
 - the Regional coach: `GET /api/coach/regional` and `PUT /api/coach/regional/:kind/:id`, where `kind` is `plan` (event, bedtime, builds,
   matchup targets), `curve` (win-rate references and goals of a matchup), `sleep` (a check-in) or `game` (when, leaders, who went first,
   result, mood, opponent's level, your note)
