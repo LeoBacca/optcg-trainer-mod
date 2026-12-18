@@ -509,7 +509,9 @@ namespace OPTCGTrainer
         // token revocato dal sito (Settings → Unlink) o utente non più attivo: si ricollega dal pulsante
         static void Unlinked()
         {
-            Store.ForgetAccount();
+            // il file può essere occupato da un altro programma: resta lì, e al prossimo avvio il sito dirà di nuovo 401
+            try { Store.ForgetAccount(); }
+            catch (Exception e) { Plugin.Log.LogWarning("collegamento non cancellato: " + e.Message); }
             account = null;
             LastError = "Your OPTCG Trainer link was removed. Link again.";
         }
@@ -562,7 +564,8 @@ namespace OPTCGTrainer
                     yield return web.SendWebRequest();
                     Status = web.result == UnityWebRequest.Result.ConnectionError ? 0 : (int)web.responseCode;
                     try { Body = JObject.Parse(web.downloadHandler.text); } catch { Body = new JObject(); }
-                    Problem = (string)Body["error"] ?? (Status == 0 ? web.error : "HTTP " + Status);
+                    // solo se è un testo: un errore qui dentro fermerebbe per sempre chi aspetta la risposta
+                    Problem = Body["error"]?.Type == JTokenType.String ? (string)Body["error"] : Status == 0 ? web.error : "HTTP " + Status;
                     if (Status == 403) ProGate.CheckNow(); // può voler dire «serve il Pro»: lo dice /api/me
                 }
             }

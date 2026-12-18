@@ -26,7 +26,7 @@ namespace OPTCGTrainer
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "com.optcgtrainer.mod";
-        public const string Version = "0.7.4";
+        public const string Version = "0.8.0";
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static Sprite LogoSprite;
@@ -44,7 +44,7 @@ namespace OPTCGTrainer
             ("menu", MenuButton.FollowSource, null), ("pro", ProGate.Tick, null), ("telecomando", DevCommands.Tick, null),
             ("partita", GameUi.Tick, GameUi.Off), ("disegno", BoardDraw.Tick, BoardDraw.Off), ("multiplayer", CleanMultiplayer.Tick, CleanMultiplayer.Off),
             ("incolla", PasteCode.Tick, PasteCode.Off), ("coach", CoachStore.Tick, () => { }), ("schermate del coach", CoachUi.Tick, CoachUi.Off),
-            ("coach sul sito", CoachSync.Tick, CoachSync.Off), ("replay room", ReplayRoom.Tick, ReplayLibrary.Off),
+            ("coach sul sito", CoachSync.Tick, () => { }), ("replay room", ReplayRoom.Tick, ReplayLibrary.Off),
         };
         readonly string[] lastError = new string[Ticks.Length];
         readonly bool[] running = new bool[Ticks.Length];
@@ -252,10 +252,8 @@ namespace OPTCGTrainer
                 try
                 {
                     var (_, tick, off) = Ticks[i];
-                    bool was = running[i];
-                    running[i] = off == null || ProGate.On;
-                    if (running[i]) tick();
-                    else if (was) off();
+                    if (off == null || ProGate.On) { running[i] = true; tick(); }
+                    else if (running[i]) { off(); running[i] = false; } // dopo: se off va in errore, si riprova al prossimo fotogramma
                 }
                 catch (Exception e)
                 {

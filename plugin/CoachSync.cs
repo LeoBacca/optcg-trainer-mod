@@ -58,8 +58,8 @@ namespace OPTCGTrainer
             if (pushWanted && !pushing && !pulling && now >= nextPush && !Playing) Push();
         }
 
-        /// La mod si blocca (ProGate): da sbloccata si riparte come appena collegati (il 403 di prima era perché serviva il Pro).
-        internal static void Off()
+        /// L'account è Pro, o lo è di nuovo (ProGate): si riparte come appena collegati (il 403 di prima era perché serviva il Pro).
+        internal static void Restart()
         {
             unsupported = false;
             link = null;

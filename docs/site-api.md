@@ -25,12 +25,15 @@ The mod never sees your cookies or your password. You link the sim once, like a 
 moment of the game at that line. The token is stored in `%LOCALAPPDATA%\OPTCGTrainer\account.json`, it's sent only to the
 site in the mod settings, never through a redirect, and you can remove it any time from Settings → *OPTCGSim linked*.
 
-## Pro access
+## Pro access (from 0.8.0)
 The mod works only while the linked account is Pro (`plugin/ProRule.cs` is the rule, `plugin/ProGate.cs` the switch). It reads two
 fields of `user` in `GET /api/me`: `isPro`, and `proAccessUntil` (ISO date; missing or `null` = no known end).
 - It's on when, at the last good answer, `isPro` was true, `proAccessUntil` hasn't passed, and that answer is less than 7 days old.
+  If the site says the account is Pro but for this PC `proAccessUntil` has already passed (its clock is ahead), the answer is good
+  for 6 hours.
 - It asks when OPTCGSim starts, right after linking, every 6 hours, when `proAccessUntil` passes, with *Check again*, and when any
-  request gets a 403. If the site doesn't answer it keeps the last answer and tries again every 5 minutes.
+  request gets a 403. If the site doesn't answer it keeps the last answer and tries again every 5 minutes (every 30 seconds while
+  it's paused).
 - The last answer is kept in `%LOCALAPPDATA%\OPTCGTrainer\pro.json`, signed: a file changed by hand doesn't count.
 - It turns off only in the main menu, never during a game. Nothing on the PC is deleted, and games and notes the site refused
   meanwhile are uploaded when the account is Pro again.

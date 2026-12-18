@@ -58,7 +58,7 @@ namespace OPTCGTrainer
             if (game != null) ApplyFocus(false);
             foreach (var go in new[] { noteButton, focusButton, endBox, panel, ShareShot.Button }) if (go != null) UnityEngine.Object.Destroy(go);
             noteButton = null; // senza, il mouse e i tasti sono solo del sim (Over, in fondo)
-            InGame = false;
+            InGame = wasInGame = false; // da sbloccata, la prossima partita è un ingresso in partita come gli altri
             game = null;
         }
 

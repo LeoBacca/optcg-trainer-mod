@@ -48,7 +48,6 @@ static class Program
         Eq("un secondo prima della fine: sbloccata", ProRule.State(true, promo, new DateTime(2026, 12, 20, 22, 58, 59, DateTimeKind.Utc)), ProState.Unlocked);
         Eq("alla fine: bloccata", ProRule.State(true, promo, new DateTime(2026, 12, 20, 22, 59, 0, DateTimeKind.Utc)), ProState.Unknown);
         Eq("dopo la fine, senza rete: bloccata", After(promo, 5 * day), ProState.Unknown);
-        Eq("accesso già finito quando risponde: bloccata", After(Read(Pro("\"2026-12-18T11:59:59.000Z\"")), now), ProState.Unknown);
         var free = Read(Me("{\"id\":\"abc\",\"isPro\":false,\"proAccessUntil\":null}"));
         Eq("non Pro: bloccata", After(free, now), ProState.NotPro);
         Eq("non Pro con una data nel futuro: decide isPro", After(Read(Me("{\"isPro\":false,\"proAccessUntil\":\"2027-12-20T22:59:00.000Z\"}")), now), ProState.NotPro);
@@ -68,6 +67,14 @@ static class Program
         Eq("anche solo il giorno", Read(Pro("\"2026-12-20\"")).until, new DateTime(2026, 12, 20, 0, 0, 0, DateTimeKind.Utc));
         foreach (var strange in new[] { "\"presto\"", "\"\"", "12", "{}", "[]", "false" })
             Eq("proAccessUntil " + strange + " vale come nessuna fine", Read(Pro(strange)).until, null);
+        // il sito dice «è Pro», ma per questo PC l'accesso è finito da un pezzo: l'orologio del PC va avanti
+        var ahead = Read(Pro("\"2026-12-10T22:59:00.000Z\""));
+        Eq("orologio del PC avanti di giorni, ma il sito dice Pro: sbloccata", After(ahead, now), ProState.Unlocked);
+        Eq("per 6 ore", After(ahead, TimeSpan.FromHours(6) - second), ProState.Unlocked);
+        Eq("poi serve un'altra risposta", After(ahead, TimeSpan.FromHours(6)), ProState.Unknown);
+        Eq("vale anche riletta dal file", After(Disk(ahead), now), ProState.Unlocked);
+        Eq("finisce proprio adesso, ma il sito dice ancora Pro: sbloccata", After(Read(Pro("\"2026-12-18T12:00:00.000Z\"")), now), ProState.Unlocked);
+        Eq("non Pro con una data passata: bloccata", After(Read(Me("{\"isPro\":false,\"proAccessUntil\":\"2026-12-10T22:59:00.000Z\"}")), now), ProState.NotPro);
         Eq("user null: non è una risposta", Read(Me("null")), null);
         Eq("senza isPro: non è una risposta", Read(Me("{\"id\":\"abc\"}")), null);
         Eq("isPro che non è vero o falso: non è una risposta", Read(Me("{\"isPro\":\"true\"}")), null);
@@ -102,14 +109,20 @@ static class Program
         Eq("anche per chi non è Pro, ogni 6 ore", Due(free, now, 6 * hour), true);
         Eq("il sito non ha risposto un minuto fa: no", Due(endless, 6 * hour, 6 * hour + min), false);
         Eq("il sito non ha risposto 5 minuti fa: sì", Due(endless, 6 * hour, 6 * hour + 5 * min), true);
-        Eq("mai avuta una risposta, chiesto un minuto fa: no", Due(null, now, min), false);
-        Eq("mai avuta una risposta, chiesto 5 minuti fa: sì", Due(null, now, 5 * min), true);
+        Eq("mai avuta una risposta, chiesto 29 secondi fa: no", Due(null, now, 29 * second), false);
+        Eq("mai avuta una risposta, chiesto 30 secondi fa: sì", Due(null, now, 30 * second), true);
+        Eq("risposta di più di 7 giorni fa, chiesto 30 secondi fa: sì", Due(endless, 8 * day, 8 * day + 30 * second), true);
+        Eq("non Pro, il sito non ha risposto 30 secondi fa: sì", Due(free, 6 * hour, 6 * hour + 30 * second), true);
+        Eq("non Pro, il sito ha appena risposto: non ogni 30 secondi", Due(free, now, 30 * second), false);
+        Eq("sbloccata, il sito non ha risposto 30 secondi fa: no, con calma", Due(endless, 6 * hour, 6 * hour + 30 * second), false);
         Eq("mai chiesto: sì", ProRule.Due(null, DateTime.MinValue, T0), true);
         var soon = Read(Pro("\"2026-12-18T12:02:00.000Z\""));
         Eq("un secondo prima che finisca l'accesso: no", Due(soon, now, 2 * min - second), false);
         Eq("quando finisce l'accesso: subito, anche se si era chiesto 2 minuti prima", Due(soon, now, 2 * min), true);
         Eq("e se il sito non risponde, non a ogni fotogramma", Due(soon, 2 * min, 2 * min + second), false);
-        Eq("ma ogni 5 minuti", Due(soon, 2 * min, 7 * min), true);
+        Eq("ma ogni 30 secondi", Due(soon, 2 * min, 2 * min + 30 * second), true);
+        Eq("orologio del PC avanti: si richiede quando finiscono le 6 ore", Due(ahead, now, 6 * hour), true);
+        Eq("e non prima", Due(ahead, now, 6 * hour - second), false);
         Eq("orologio tornato indietro rispetto all'ultima domanda: sì", Due(endless, now, -2 * hour), true);
 
         Console.WriteLine($"{passed} ok, {failed} NO");

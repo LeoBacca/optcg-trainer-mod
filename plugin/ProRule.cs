@@ -31,6 +31,7 @@ namespace OPTCGTrainer
         internal static readonly TimeSpan MaxAge = TimeSpan.FromDays(7);    // quanto vale una risposta senza rete
         internal static readonly TimeSpan Every = TimeSpan.FromHours(6);    // ogni quanto si richiede, a sim aperto
         internal static readonly TimeSpan Retry = TimeSpan.FromMinutes(5);  // ogni quanto si riprova se il sito non risponde
+        internal static readonly TimeSpan RetryPaused = TimeSpan.FromSeconds(30); // lo stesso, ma con la mod ferma ad aspettarlo
         // l'orologio del PC può essere stato rimesso a posto di poco: più avanti di così una risposta «dal futuro» non vale
         internal static readonly TimeSpan Slack = TimeSpan.FromHours(1);
 
@@ -44,12 +45,13 @@ namespace OPTCGTrainer
         }
 
         /// È ora di richiedere al sito? Ogni 6 ore dall'ultima risposta, e subito quando scatta la fine dell'accesso. Se il sito
-        /// non risponde si riprova ogni 5 minuti. triedAt = l'ultima domanda, riuscita o no.
+        /// non risponde si riprova ogni 5 minuti, o ogni 30 secondi da bloccata. triedAt = l'ultima domanda, riuscita o no.
         internal static bool Due(ProAnswer last, DateTime triedAt, DateTime now)
         {
             bool ended = last != null && last.isPro && last.until <= now;
             if (ended && triedAt < last.until) return true;
-            if (now >= triedAt && now - triedAt < Retry) return false;
+            var retry = State(true, last, now) == ProState.Unlocked ? Retry : RetryPaused;
+            if (now >= triedAt && now - triedAt < retry) return false;
             return last == null || ended || now - last.checkedAt >= Every || now < last.checkedAt;
         }
 
@@ -58,6 +60,9 @@ namespace OPTCGTrainer
         {
             if (status != 200 || !(body?["user"] is JObject user) || user["isPro"]?.Type != JTokenType.Boolean) return null;
             var answer = new ProAnswer { isPro = (bool)user["isPro"], until = Utc(user["proAccessUntil"]), checkedAt = now };
+            // il sito ha appena detto «è Pro»: se per questo PC l'accesso è già finito, è il suo orologio ad andare avanti (chi paga
+            // non deve restare fuori per questo). Vale fino alla prossima domanda
+            if (answer.isPro && answer.until <= now) answer.until = now + Every;
             answer.sign = Sign(answer, key);
             return answer;
         }

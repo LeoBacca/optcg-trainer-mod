@@ -12,6 +12,7 @@ INSTALL
    You do it once.
    The account needs Pro access: without it the mod pauses and OPTCGSim works as if the mod wasn't
    there. Your notes, games and coach data stay safe and come back when the account is Pro again.
+   The games you play while it's paused aren't uploaded and don't count in the Event Coach.
 
 IN A GAME
 - Add note: write what you're thinking ("maybe I shouldn't have played X").

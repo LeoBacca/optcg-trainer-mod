@@ -20,9 +20,10 @@ Step-by-step guide with pictures: **[optcgtrainer.com/mod](https://optcgtrainer.
 4. In the main menu press the blue **OPTCG TRAINER** button. Your browser opens OPTCG Trainer: check the code is the same
    you see in the sim and press **Link**. You do this once.
 
-**The account you link needs Pro access.** Without it the mod pauses: OPTCGSim works as if the mod wasn't there, and the main menu
-shows a small notice with *Get Pro* and *Check again*. Nothing is deleted: your notes, games and coach data are back as soon as
-the account is Pro again. Updating the mod works either way.
+**From 0.8.0 the account you link needs Pro access.** Without it the mod pauses: OPTCGSim works as if the mod wasn't there, and the
+main menu shows a small notice with *Get Pro*, *Check again* and *Link another account*. Nothing is deleted: your notes, games and
+coach data are back as soon as the account is Pro again. The games you play while the mod is paused aren't uploaded and don't count
+in the Event Coach (you can add them later with *+ ADD GAME*). Updating the mod works either way.
 
 That's it. Play as usual. (Prefer manual install? The full zip is on [optcgtrainer.com/mod](https://optcgtrainer.com/mod) too, and attached to every release.)
 
@@ -48,9 +49,9 @@ Open it from *Settings › EVENT COACH* (once your event is set, it's in the mai
   the same coach. The extension shows the same goal of the day.
 
 Games count if you play them with the mod, in the event format, and they reach turn 3 (ladder, queue and private;
-Solo v Self if you want). The coach lives on your PC, in `%LOCALAPPDATA%\OPTCGTrainer\coach.json`. If the sim is linked
-to your account, from 0.5.0 the mod also sends optcgtrainer.com a summary of your plan (the event, and how many games,
-wins and losses each day: no names, no logs), so the extension can show it, and downloads the games you logged there.
+Solo v Self if you want). The coach lives on your PC, in `%LOCALAPPDATA%\OPTCGTrainer\coach.json`. From 0.5.0 the mod
+also sends optcgtrainer.com a summary of your plan (the event, and how many games, wins and losses each day: no names,
+no logs), so the extension can show it, and downloads the games you logged there.
 
 ![Event Coach statistics](docs/images/coach.jpg)
 
