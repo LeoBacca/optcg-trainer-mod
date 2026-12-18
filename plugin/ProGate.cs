@@ -105,6 +105,7 @@ namespace OPTCGTrainer
                 last = answer;
                 try { Store.SavePro(answer); }
                 catch (Exception e) { Plugin.Log.LogWarning("pro.json non salvato: " + e.Message); }
+                Account.Identify(ProRule.UserId(body));
             }
             finally
             {

@@ -67,6 +67,13 @@ namespace OPTCGTrainer
             return answer;
         }
 
+        /// L'id dell'account, nella stessa risposta; null se non c'è. Dice di chi sono le partite (MatchFile.owner).
+        internal static string UserId(JObject body)
+        {
+            var id = (body?["user"] as JObject)?["id"];
+            return (id?.Type == JTokenType.String || id?.Type == JTokenType.Integer) && id.ToString() != "" ? id.ToString() : null;
+        }
+
         /// Il file salvato, se nessuno l'ha toccato ed è di questo collegamento; se no null, come se il sito non avesse mai risposto.
         internal static ProAnswer Trusted(ProAnswer saved, string key) => saved != null && saved.sign == Sign(saved, key) ? saved : null;
 

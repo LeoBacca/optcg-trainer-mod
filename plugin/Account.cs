@@ -1,7 +1,8 @@
-// Il collegamento con il sito OPTCG Trainer (contratto in docs/api-sito.md).
+// Il collegamento con il sito OPTCG Trainer (contratto in docs/site-api.md).
 //  - Collegare: il sim chiede un codice, apre il sito sulla pagina di conferma, aspetta che tu dica "Link";
-//    il sito gli consegna un token che sa fare solo tre cose (chi sono, carica un log, scrivi una nota sui tuoi replay).
+//    il sito gli consegna un token che sa fare solo poche cose (chi sono, carica un log, scrivi una nota sui tuoi replay…).
 //  - Caricare: a fine partita il log e le note vanno sul tuo account; si riprova da sola all'avvio se il sito non rispondeva.
+//    Una partita va solo sull'account con cui è stata giocata: collegandone un altro aspetta il suo (MatchFile.cs).
 // La mod non vede mai cookie né password. Il token sta in %LOCALAPPDATA%\OPTCGTrainer\account.json e va solo al sito
 // delle impostazioni (Site.Url), mai dietro a un rinvio.
 using System;
@@ -33,6 +34,8 @@ namespace OPTCGTrainer
         internal static string Site => Plugin.SiteUrl.TrimEnd('/');
         internal static bool Linked => account != null && account.token != null && account.site == Site;
         internal static string Nickname => Linked ? account.nickname : null;
+        /// L'id dell'account collegato: di lui sono le partite (MatchFile.owner). null finché il sito non l'ha detto.
+        internal static string UserId => Linked ? account.userId : null;
         /// Il collegamento di adesso (un oggetto nuovo a ogni collegamento), o null: ProGate ci riconosce quando cambia.
         internal static AccountFile Current => Linked ? account : null;
 
@@ -178,6 +181,7 @@ namespace OPTCGTrainer
             try { text = File.ReadAllText(logPath); }
             catch (Exception e) { done?.Invoke(false, null, "Could not read replay file: " + e.Message); yield break; }
 
+            var user = UserId;
             var fileName = Path.GetFileName(logPath);
             var up = new Request("POST", "/api/replays", Encoding.UTF8.GetBytes(text), "text/plain; charset=utf-8");
             up.Header("X-File-Name", Uri.EscapeDataString(fileName ?? "sim.log"));
@@ -185,7 +189,7 @@ namespace OPTCGTrainer
             if (played != null) up.Header("X-Played-At", played);
             yield return up.Send();
 
-            if (up.Status == 401) { Unlinked(); done?.Invoke(false, null, LastError); yield break; }
+            if (up.Status == 401) { Unlinked(up); done?.Invoke(false, null, LastError); yield break; }
             var replayId = up.Ok ? (string)up.Body["replay"]?["id"] : null;
             if (string.IsNullOrEmpty(replayId))
             {
@@ -203,7 +207,7 @@ namespace OPTCGTrainer
                     bool same = (!string.IsNullOrEmpty(matchId) && m.id == matchId)
                         || string.Equals(m.logName, fileName, StringComparison.OrdinalIgnoreCase)
                         || string.Equals(m.backup, logPath, StringComparison.OrdinalIgnoreCase);
-                    if (!same) continue;
+                    if (!same || m.owner != user) continue; // quella di un altro account resta sua: questa è una copia in più
                     m.replayId = replayId;
                     m.site = Site;
                     Store.SaveMatch(m);
@@ -213,7 +217,7 @@ namespace OPTCGTrainer
 
             var pub = new Request("PUT", "/api/replays/" + Uri.EscapeDataString(replayId) + "/public", Json(new { @public = true }));
             yield return pub.Send();
-            if (pub.Status == 401) { Unlinked(); done?.Invoke(false, null, LastError); yield break; }
+            if (pub.Status == 401) { Unlinked(pub); done?.Invoke(false, null, LastError); yield break; }
             if (!pub.Ok)
             {
                 var msg = Temporary(pub.Status) ? Unreachable(pub) : "Could not enable public link: " + pub.Problem;
@@ -358,6 +362,7 @@ namespace OPTCGTrainer
                     if (poll.Status == 200 && (string)poll.Body["status"] == "pending") continue;
                     if (poll.Status == 200 && (string)poll.Body["status"] == "linked" && (string)poll.Body["token"] != null)
                     {
+                        var old = Current;
                         account = new AccountFile
                         {
                             site = Site,
@@ -367,8 +372,8 @@ namespace OPTCGTrainer
                         };
                         Store.SaveAccount(account);
                         Plugin.Log.LogInfo("collegato come " + account.nickname);
-                        Kick();
-                        yield break;
+                        if (old != null) Plugin.Instance.StartCoroutine(Drop(old));
+                        yield break; // le partite partono quando il sito dice di chi è l'account (Identify)
                     }
                     if (Temporary(poll.Status)) continue; // niente rete per un attimo: si riprova
                     LastError = poll.Status == 404 ? "The code expired. Try again." : "Linking didn't work. Try again.";
@@ -384,6 +389,32 @@ namespace OPTCGTrainer
                 LinkCode = null;
                 linkUrl = null;
             }
+        }
+
+        /// Un altro collegamento ha preso il posto di questo: il suo token non serve più, e si toglie anche dal sito. Se non riesce
+        /// pazienza (401 = il sito l'aveva già tolto, succede ricollegando lo stesso account): si può togliere da Settings.
+        static IEnumerator Drop(AccountFile old)
+        {
+            var req = new Request("DELETE", "/api/device/self", null, from: old);
+            yield return req.Send();
+            Plugin.Log.LogInfo("collegamento di prima tolto dal sito: " + (req.Ok ? "sì" : "no, " + req.Problem));
+        }
+
+        /// Il sito ha detto chi è l'account collegato (ProGate, GET /api/me; anche se non è Pro). Le partite senza un proprietario,
+        /// di prima della 0.8.0, diventano sue adesso: prima che si possa collegare un altro account.
+        internal static void Identify(string userId)
+        {
+            if (!Linked || userId == null) return;
+            foreach (var m in MatchFile.Adopt(Store.AllMatches(), Site, userId))
+            {
+                try { Store.SaveMatch(m); }
+                catch (Exception e) { Plugin.Log.LogWarning("proprietario della partita non salvato: " + e.Message); }
+            }
+            if (account.userId == userId) return;
+            account.userId = userId;
+            try { Store.SaveAccount(account); }
+            catch (Exception e) { Plugin.Log.LogWarning("id dell'account non salvato: " + e.Message); }
+            Kick(); // se la mod era già accesa (collegato dalla schermata di fine partita), partono adesso
         }
 
         // ---- caricare ----
@@ -413,10 +444,11 @@ namespace OPTCGTrainer
                 {
                     again = false;
                     LastError = null;
-                    foreach (var m in Store.ToUpload(Site))
+                    foreach (var m in Store.ToUpload(Site, UserId))
                     {
                         if (!Linked || !ProGate.On) yield break;
-                        if (later.Contains(m.id)) continue;
+                        // si riguarda di chi è: mentre si caricava quella di prima si può essere collegato un altro account
+                        if (later.Contains(m.id) || !m.GoesTo(Site, UserId)) continue;
                         if (m.replayId == null) yield return UploadLog(m);
                         if (m.replayId != null && m.PendingNotes > 0) yield return UploadNotes(m);
                         if (LastError != null) yield break; // il sito non risponde: si riprova alla prossima partita o al prossimo avvio
@@ -459,7 +491,7 @@ namespace OPTCGTrainer
                 yield break;
             }
             Plugin.Log.LogWarning($"caricamento di {m.logName}: {req.Status} {req.Problem}");
-            if (req.Status == 401) { Unlinked(); yield break; }
+            if (req.Status == 401) { Unlinked(req); yield break; }
             if (req.Ok || Temporary(req.Status)) { LastError = Unreachable(req); yield break; }
             if (req.Status != 400 && req.Status != 413) { later.Add(m.id); yield break; }
             // il sito non la vuole e non la vorrà mai (troppo corta, troppo grande): si segna e si passa alla prossima
@@ -474,9 +506,10 @@ namespace OPTCGTrainer
             {
                 var note = m.notes[i];
                 if (note.uploaded) continue;
+                if (!m.GoesTo(Site, UserId)) yield break; // si è collegato un altro account: aspettano il loro
                 var req = new Request("POST", "/api/replays/" + Uri.EscapeDataString(m.replayId) + "/notes", Json(new { line = note.line, body = note.text }));
                 yield return req.Send();
-                if (req.Status == 401) { Unlinked(); yield break; }
+                if (req.Status == 401) { Unlinked(req); yield break; }
                 if (!req.Ok && Temporary(req.Status)) { LastError = Unreachable(req); yield break; }
                 // una risposta strana, o un 403 (l'account può non essere più Pro): la nota resta da caricare (l'ha scritta il
                 // giocatore), si riprova al prossimo avvio o quando l'account torna Pro
@@ -502,13 +535,14 @@ namespace OPTCGTrainer
             var req = new Request(method, path, body != null ? Json(body) : null);
             yield return req.Send();
             if (!ReferenceEquals(account, original) || !Linked) { done(-1, null); yield break; }
-            if (req.Status == 401) Unlinked();
+            if (req.Status == 401) Unlinked(req);
             done(req.Status, req.Body);
         }
 
         // token revocato dal sito (Settings → Unlink) o utente non più attivo: si ricollega dal pulsante
-        static void Unlinked()
+        static void Unlinked(Request refused)
         {
+            if (!ReferenceEquals(refused.From, account)) return; // rifiutato quello di prima: intanto si è collegato un altro account
             // il file può essere occupato da un altro programma: resta lì, e al prossimo avvio il sito dirà di nuovo 401
             try { Store.ForgetAccount(); }
             catch (Exception e) { Plugin.Log.LogWarning("collegamento non cancellato: " + e.Message); }
@@ -541,8 +575,9 @@ namespace OPTCGTrainer
             internal JObject Body;
             internal string Problem;
             internal bool Ok => Status >= 200 && Status < 300;
+            internal readonly AccountFile From; // l'account che fa la richiesta; null = nessuno
 
-            internal Request(string method, string path, byte[] body, string type = "application/json", bool sendAuth = true)
+            internal Request(string method, string path, byte[] body, string type = "application/json", bool sendAuth = true, AccountFile from = null)
             {
                 // niente rinvii: il token va solo all'indirizzo delle impostazioni
                 web = new UnityWebRequest(Site + path, method) { downloadHandler = new DownloadHandlerBuffer(), timeout = 30, redirectLimit = 0 };
@@ -552,7 +587,8 @@ namespace OPTCGTrainer
                     web.SetRequestHeader("Content-Type", type);
                 }
                 // il token solo dove serve: le strade del collegamento non lo vogliono
-                if (sendAuth && Linked && !path.StartsWith("/api/device/")) web.SetRequestHeader("Authorization", "Bearer " + account.token);
+                From = from ?? (sendAuth && Linked && !path.StartsWith("/api/device/") ? account : null);
+                if (From != null) web.SetRequestHeader("Authorization", "Bearer " + From.token);
             }
 
             internal void Header(string name, string value) => web.SetRequestHeader(name, value);

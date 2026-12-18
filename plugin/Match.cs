@@ -40,6 +40,7 @@ namespace OPTCGTrainer
             {
                 Current = Store.LoadMatch(journal.Id);
                 Current.logName = Path.GetFileName(journal.Path);
+                Current.owner ??= Account.UserId; // di chi è collegato quando comincia, anche se poi si collega un altro account
             }
             return Current;
         }
@@ -205,6 +206,7 @@ namespace OPTCGTrainer
             m.logName = Path.GetFileName(source);
             m.backup = backup;
             m.finishedAt = DateTime.UtcNow.ToString("o");
+            m.owner ??= Account.UserId;
             CoachStore.OnRegistered(m, source); // il riassunto per l'Event Coach (esito, leader, turni), dalla copia
             Store.SaveMatch(m);
             Plugin.Log.LogInfo($"partita {how}: {m.logName}, {m.matchKind ?? "tipo ?"}{(m.matchFormat != null ? " · " + m.matchFormat : "")}, {(m.game != null ? $"esito {m.game.result}, T{m.game.turns}, " : "")}{m.notes.Count} note, copia in {backup}");

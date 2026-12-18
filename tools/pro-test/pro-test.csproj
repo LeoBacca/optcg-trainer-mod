@@ -1,17 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Prova della regola del blocco (plugin/ProRule.cs) senza il sim:
+  <!-- Prova delle regole del blocco (plugin/ProRule.cs) e di chi sono le partite (plugin/MatchFile.cs) senza il sim:
          "%USERPROFILE%\.dotnet\dotnet.exe" run -project tools\pro-test -p:SimDir="C:\percorso\di\OPTCGSim"
-       ProRule.cs non usa Unity: si compila da solo. Non va nel pacchetto. -->
+       Questi file non usano Unity: si compilano da soli. Non va nel pacchetto. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
     <RootNamespace>OPTCGTrainer</RootNamespace>
+    <NoWarn>$(NoWarn);CS0649</NoWarn> <!-- campi che scrive il resto della mod, che qui non c'è -->
     <SimDir Condition="'$(SimDir)' == ''">$(MSBuildThisFileDirectory)..\..\_sim-prova</SimDir>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\plugin\ProRule.cs" Link="ProRule.cs" />
+    <Compile Include="..\..\plugin\MatchFile.cs" Link="MatchFile.cs" />
+    <!-- il riassunto della partita, dentro MatchFile -->
+    <Compile Include="..\..\plugin\Coach.cs" Link="Coach.cs" />
+    <Compile Include="..\..\plugin\CoachFiles.cs" Link="CoachFiles.cs" />
     <!-- lo stesso Newtonsoft.Json del sim (come il plugin): niente pacchetti nuovi -->
     <Reference Include="Newtonsoft.Json"><HintPath>$(SimDir)\OPTCGSim_Data\Managed\Newtonsoft.Json.dll</HintPath></Reference>
   </ItemGroup>

@@ -508,6 +508,13 @@ namespace OPTCGTrainer
                 top = "OPEN";
                 status = "This game wasn't uploaded: " + m.uploadError + ".";
             }
+            else if (m.OfAnother(Account.UserId))
+            {
+                // scollegato mentre si giocava, e poi collegato a un altro account
+                top = "OPEN";
+                status = "You played this game with another account: it uploads there when you link it again.";
+                openWhenReady = false;
+            }
             else if (m.replayId == null)
             {
                 top = "UPLOADING TO";
@@ -642,7 +649,7 @@ namespace OPTCGTrainer
             var m = Match.ForGame(game);
             if (m == null) return;
             if (!Account.Linked) { openWhenReady = true; Account.StartLink(); return; }
-            if (m.uploadError != null || (m.replayId != null && m.site != Account.Site)) { Account.Open(Account.Site); return; }
+            if (m.uploadError != null || m.OfAnother(Account.UserId) || (m.replayId != null && m.site != Account.Site)) { Account.Open(Account.Site); return; }
             if (m.replayId != null && m.PendingNotes == 0) { Account.OpenReplay(m.replayId); return; }
             openWhenReady = true; // si apre appena il caricamento finisce
             Account.Kick();

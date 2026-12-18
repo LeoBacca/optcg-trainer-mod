@@ -1,8 +1,8 @@
 // I file della mod, tutti in %LOCALAPPDATA%\OPTCGTrainer (fuori dalla cartella del sim: il suo aggiornamento cancella
 // tutto quello che trova lì dentro, CombatLogs compresi).
-//   account.json             il collegamento al sito: indirizzo, token del dispositivo, nickname
+//   account.json             il collegamento al sito: indirizzo, token del dispositivo, nickname, id dell'account
 //   pro.json                 l'ultima risposta del sito alla domanda «questo account è Pro?», firmata (ProRule.cs)
-//   matches\<id>.json        una partita: il suo log, le note scritte giocando, se e dove è stata caricata
+//   matches\<id>.json        una partita: il suo log, le note scritte giocando, di che account è, dove è caricata (MatchFile.cs)
 //   logs\<nome del log>      la copia di ogni log finito
 //   coach.json               l'Event Coach: l'evento, l'archivio, i log di CombatLogs\AutoSaved letti dalla mod (CoachStore.cs)
 // <id> è l'Id del ReplayEvidenceJournal del sim: resta uguale quando il file passa da .partial.log a .log.
@@ -19,37 +19,8 @@ namespace OPTCGTrainer
         public string site;
         public string token;
         public string nickname;
+        public string userId;   // l'id dell'account sul sito; null finché GET /api/me non l'ha detto (Account.Identify)
         public string linkedAt;
-    }
-
-    class NoteItem
-    {
-        public int line;       // quante righe aveva scritto il sim quando hai aperto la nota (righe da 1, come sul sito)
-        public int turn;
-        public string text;
-        public string createdAt;
-        public bool uploaded;
-    }
-
-    class MatchFile
-    {
-        public string id;
-        public string logName;
-        public string backup;       // percorso della copia in logs\
-        public string finishedAt;
-        public string replayId;     // sul sito, quando caricata
-        public string site;         // il sito dove sta replayId (se la mod passa a un altro sito, lì va ricaricata)
-        public string uploadError;  // il sito l'ha rifiutata (es. partita troppo corta): non si riprova
-        public int maxTurn;         // il turno più alto visto giocando (una partita abbandonata al mulligan non si carica)
-        public string matchKind;    // ladder (OPBounty) · queue (coda pubblica) · private (lobby con codice) · solo
-        public string matchFormat;  // il nome della coda come lo vedi nel menu (Standard, OP18…), se c'è
-        public int ladderMatch;     // il numero della partita OPBounty, per le partite di ladder
-        public List<NoteItem> notes = new List<NoteItem>();
-        public GameSummary game;    // il riassunto per l'Event Coach (esito, leader, turni…), letto dalla copia del log
-        public string coachMood, coachOppSkill, coachNote; // private journal, kept apart from shareable replay notes
-
-        [JsonIgnore] public bool Finished => !string.IsNullOrEmpty(backup);
-        [JsonIgnore] public int PendingNotes => notes.Count(n => !n.uploaded);
     }
 
     static class Store
@@ -126,20 +97,9 @@ namespace OPTCGTrainer
         }
         static string MatchPath(string id) => Path.Combine(Matches, Safe(id) + ".json");
 
-        /// Le partite finite che hanno ancora qualcosa da caricare su questo sito (il log o delle note), dalla più vecchia.
-        internal static List<MatchFile> ToUpload(string site)
-        {
-            var list = new List<MatchFile>();
-            foreach (var file in Directory.GetFiles(Matches, "*.json"))
-            {
-                var m = LoadMatch(Path.GetFileNameWithoutExtension(file));
-                if (!m.Finished || m.uploadError != null) continue;
-                // caricata su un altro sito (es. quello di prova): resta di quel sito, non si ricarica qui da sola
-                if (m.replayId != null && m.site != site) continue;
-                if (m.replayId == null || m.PendingNotes > 0) list.Add(m);
-            }
-            return list.OrderBy(m => m.finishedAt).ToList();
-        }
+        /// Le partite finite che hanno ancora qualcosa da caricare (il log o delle note) con questo account, dalla più vecchia.
+        internal static List<MatchFile> ToUpload(string site, string user) =>
+            AllMatches().Where(m => m.GoesTo(site, user)).OrderBy(m => m.finishedAt).ToList();
 
         /// Tutte le partite che la mod conosce (finite o no).
         internal static List<MatchFile> AllMatches() =>

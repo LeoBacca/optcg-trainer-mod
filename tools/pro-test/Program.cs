@@ -1,6 +1,8 @@
-// Prova della regola del blocco (plugin/ProRule.cs), senza il sim e con l'ora finta. Esce con 1 se una prova non va.
+// Prova delle regole del blocco (plugin/ProRule.cs) e di chi sono le partite (plugin/MatchFile.cs), senza il sim e con l'ora finta.
+// Esce con 1 se una prova non va.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using OPTCGTrainer;
@@ -33,6 +35,15 @@ static class Program
         if (touch != null && changed == text) throw new Exception("la prova non ha cambiato il file:\n" + text);
         return ProRule.Trusted(JsonConvert.DeserializeObject<ProAnswer>(changed), key);
     }
+
+    // una partita finita, con delle note ancora da caricare; e quali partono adesso, con un account
+    const string Site = "https://optcgtrainer.com";
+    static MatchFile Game(string id, string owner, string replayId = null, int notes = 0, string site = Site) => new MatchFile
+    {
+        id = id, logName = id + ".log", backup = id + ".log", owner = owner, replayId = replayId, site = replayId != null ? site : null,
+        notes = Enumerable.Range(1, notes).Select(n => new NoteItem { line = n, text = "nota " + n }).ToList(),
+    };
+    static string Goes(IEnumerable<MatchFile> all, string user) => string.Join(" ", all.Where(m => m.GoesTo(Site, user)).Select(m => m.id));
 
     static int Main()
     {
@@ -124,6 +135,47 @@ static class Program
         Eq("orologio del PC avanti: si richiede quando finiscono le 6 ore", Due(ahead, now, 6 * hour), true);
         Eq("e non prima", Due(ahead, now, 6 * hour - second), false);
         Eq("orologio tornato indietro rispetto all'ultima domanda: sì", Due(endless, now, -2 * hour), true);
+
+        Console.WriteLine("di chi è la partita: si carica con questo account?");
+        var mine = new[] { Game("coda", "A"), Game("note", "A", "r1", 2), Game("fatta", "A", "r2"), Game("sua", "B"), Game("suanota", "B", "r3", 1) };
+        Eq("con A: le sue, il log e le note", Goes(mine, "A"), "coda note");
+        Eq("collegando B: niente di A", Goes(mine, "B"), "sua suanota");
+        Eq("e le note di A restano da caricare", mine[1].PendingNotes, 2);
+        Eq("tornando ad A: di nuovo le sue", Goes(mine, "A"), "coda note");
+        Eq("finché il sito non ha detto chi è collegato: niente", Goes(mine, null), "");
+        Eq("senza un proprietario e senza sapere chi è collegato: niente", Goes(new[] { Game("x", null) }, null), "");
+        Eq("senza un proprietario: niente, prima va assegnata", Goes(new[] { Game("x", null), Game("y", null, "r4", 1) }, "A"), "");
+        Eq("caricata su un altro sito: resta di quel sito", Goes(new[] { Game("x", "A", "r5", 1, "http://127.0.0.1:8842") }, "A"), "");
+        Eq("rifiutata dal sito: non si riprova", new MatchFile { id = "x", backup = "x.log", owner = "A", uploadError = "too short" }.GoesTo(Site, "A"), false);
+        Eq("non ancora finita: no", new MatchFile { id = "x", logName = "x.partial.log", owner = "A" }.GoesTo(Site, "A"), false);
+        Eq("per la schermata: di A con B collegato, è di un altro", mine[0].OfAnother("B"), true);
+        Eq("di A con A collegato: no", mine[0].OfAnother("A"), false);
+        Eq("se non si sa ancora chi è collegato: non si dice niente", mine[0].OfAnother(null), false);
+        Eq("se non si sa di chi è: non si dice niente", Game("x", null).OfAnother("B"), false);
+
+        Console.WriteLine("le partite di prima della 0.8.0, senza proprietario");
+        var old = JsonConvert.DeserializeObject<MatchFile>("{\"id\":\"vecchia\",\"logName\":\"v.log\",\"backup\":\"v.log\",\"replayId\":\"r6\",\"site\":\"" + Site
+            + "\",\"notes\":[{\"line\":3,\"turn\":1,\"text\":\"ciao\",\"uploaded\":false}]}");
+        var all = new List<MatchFile> { old, Game("coda", null), Game("diB", "B"), new MatchFile { id = "illeggibile" }, Game("fatta", null, "r7"),
+            Game("altrove", null, "r8", 1, "http://127.0.0.1:8842"), new MatchFile { id = "meta", logName = "meta.partial.log" } };
+        Eq("lette dal disco non hanno un proprietario", old.owner, null);
+        Eq("diventano del primo account che si sa chi è", string.Join(" ", MatchFile.Adopt(all, Site, "A").Select(m => m.id)), "vecchia coda meta");
+        Eq("e partono con lui, note comprese", Goes(all, "A"), "vecchia coda");
+        Eq("quelle di un altro restano sue", all[2].owner, "B");
+        Eq("un file che non si legge non si tocca", all[3].owner, null);
+        Eq("una già caricata, senza niente da mandare, non si riscrive", all[4].owner, null);
+        Eq("una caricata su un altro sito aspetta l'account di quel sito", all[5].owner, null);
+        Eq("con B, dopo: niente da assegnare", MatchFile.Adopt(all, Site, "B").Count, 0);
+        Eq("e niente di A parte con B", Goes(all, "B"), "diB");
+        Eq("il proprietario resta scritto nel file", JsonConvert.DeserializeObject<MatchFile>(JsonConvert.SerializeObject(old)).owner, "A");
+
+        Console.WriteLine("chi è l'account, da GET /api/me");
+        Eq("l'id", ProRule.UserId(Pro("null")), "abc");
+        Eq("anche di chi non è Pro", ProRule.UserId(Me("{\"id\":\"abc\",\"isPro\":false}")), "abc");
+        Eq("anche se è un numero", ProRule.UserId(Me("{\"id\":42}")), "42");
+        foreach (var strange in new[] { "{\"isPro\":true}", "{\"id\":null}", "{\"id\":\"\"}", "{\"id\":{}}", "null" })
+            Eq("user " + strange + ": non si sa", ProRule.UserId(Me(strange)), null);
+        Eq("senza corpo: non si sa", ProRule.UserId(null), null);
 
         Console.WriteLine($"{passed} ok, {failed} NO");
         return failed == 0 ? 0 : 1;
