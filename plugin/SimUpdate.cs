@@ -13,8 +13,8 @@
 //      DOORSTOP_INITIALIZED=TRUE (src/bootstrap.c: il figlio salta il caricamento). UnityDoorstop 4.5.0, provato nella copia di
 //      prova. Si tolgono dal processo prima che parta il patcher: a questo processo non servono più (Doorstop le guarda solo
 //      all'avvio, e dal secondo caricamento si protegge con un flag suo in memoria). In più l'ini ha ignore_disable_switch.
-//   3. al riavvio la mod trova il suo doorstop_config.ini e lo cancella: nella cartella del sim resta solo winhttp.dll, e il doppio
-//      clic su OPTCGSim.exe apre il sim senza mod come sempre.
+//   3. il doorstop_config.ini resta lì (come dopo l'installazione): OPTCGSim.exe parte con la mod comunque lo si apra. Lo toglie solo
+//      la disinstallazione.
 // Tutto in try/catch e niente processi in più: se qualcosa va storto, l'aggiornamento finisce come prima, solo senza mod.
 using System;
 using System.Diagnostics;
@@ -70,7 +70,7 @@ namespace OPTCGTrainer
                 var temp = Path.Combine(parent.FullName, TempName);
                 var text = string.Join("\r\n",
                     Mark + " written while OPTCGSim was updating itself, so the new version starts with the mod.",
-                    "# OPTCG Trainer deletes this file as soon as it starts: opening OPTCGSim.exe normally still starts the game without the mod.",
+                    "# It loads the mod whenever OPTCGSim starts (uninstalling OPTCG Trainer removes this file).",
                     "[General]",
                     "enabled = true",
                     "target_assembly = " + preloader,

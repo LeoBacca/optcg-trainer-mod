@@ -23,7 +23,7 @@ Step-by-step guide with pictures: **[optcgtrainer.com/mod](https://optcgtrainer.
 **From 0.8.0 the account you link needs Pro access.** Without it the mod pauses: OPTCGSim works as if the mod wasn't there, and the
 main menu shows a small notice with *Get Pro*, *Check again* and *Link another account*. Nothing is deleted: your notes, games and
 coach data are back as soon as the account is Pro again. The games you play while the mod is paused aren't uploaded and don't count
-in the Event Coach (you can add them later with *+ ADD GAME*). Updating the mod works either way.
+in the Event Coach. You can add one by hand with *+ Add game*, but it counts for the day you add it. Updating the mod works either way.
 
 That's it. Play as usual. (Prefer manual install? The full zip is on [optcgtrainer.com/mod](https://optcgtrainer.com/mod) too, and attached to every release.)
 
@@ -79,6 +79,8 @@ a card in your opponent's hand is known only if it came from the board or the tr
 
 **Your games on your account.** When a game ends it goes to your OPTCG Trainer account by itself, with your notes.
 *Open this game in OPTCG Trainer* opens the replay. Games you leave halfway (Back to Main) are uploaded too.
+Games and notes belong to the account you played them with. If you link another account they wait on your PC, and they upload by
+themselves when you link the first one again.
 Each game also knows its type: ladder (OPBounty), queue, private lobby or Solo, and the queue (Standard, OP18…),
 so on OPTCG Trainer you can filter your games by type. A game is "ladder" when it's a private lobby with the timer
 played while the OPBounty program is open (or when it comes from the OPBounty panel inside the game).
@@ -97,7 +99,8 @@ The mod only reads that code: it never talks to OPBounty. And the mod keeps its 
 
 ## What it changes on your PC
 
-- **In your OPTCGSim folder: one file, `winhttp.dll`** (Unity Doorstop, the loader used by BepInEx). Nothing of OPTCGSim is modified.
+- **In your OPTCGSim folder: two small files**, `winhttp.dll` (Unity Doorstop, the loader used by BepInEx) and `doorstop_config.ini`
+  (it tells the loader where the mod is). Nothing of OPTCGSim is modified.
 - Everything else is in `%LOCALAPPDATA%\OPTCGTrainer`: BepInEx, the mod, your notes, the log copies.
 - A shortcut on your desktop and in the Start menu: *OPTCGSim + Trainer*.
 
@@ -105,9 +108,18 @@ The mod only reads that code: it never talks to OPBounty. And the mod keeps its 
 
 - It doesn't change the rules, the cards, the network or anything that decides a game. It only adds buttons and panels on your screen.
 - It never writes into OPTCGSim's own game log.
-- It talks to `optcgtrainer.com` only after you link your account: it uploads your game logs (with the game type) and your notes, nothing else.
-  Every 6 hours it also asks if your account is Pro (without internet the last answer is good for 7 days).
-  The link can be removed any time from OPTCG Trainer → Settings → *OPTCGSim linked*.
+- It talks to `optcgtrainer.com` only when you link your account and while it's linked. This is all it sends there:
+  - when you link, the name of your PC, so you can recognize it in your settings;
+  - the log of each game as OPTCGSim wrote it (both players' names included), with its type and queue, and the notes you write
+    while you play;
+  - your Event Coach plan (event name, dates, goal, rest days, leader) and how many games you played, won and lost each day;
+  - if you use the Regional coach, its plan (event, bedtime, builds, matchup targets and win-rate goals), your sleep check-ins and, for
+    each game, when you played it, the two leaders, who went first, the result, how you felt, how strong your opponent was and the
+    note you wrote about it.
+
+  *Share link* also makes that replay public, and *Watch Shared Replay* asks for the replay in the link you paste. Every 6 hours the
+  mod asks if your account is Pro (without internet the last answer is good for 7 days).
+  You can remove the link any time from OPTCG Trainer → Settings → *OPTCGSim linked*. Linking another account removes the old link.
 - When OPTCGSim starts it asks GitHub (this page) if there's a newer version of the mod. It sends nothing about you or your games.
 - The code is all here: read it, build it yourself if you prefer.
 
@@ -122,19 +134,17 @@ On 0.3.x there's no such line: download the new zip once and run **Install OPTCG
 
 ## When OPTCGSim updates
 
-The mod survives updates: OPTCGSim's patcher keeps `winhttp.dll`, and the rest is outside its folder.
-From 0.5.1 the mod should also come back by itself when the patcher restarts OPTCGSim after the update (before, that restart
-opened OPTCGSim without the mod). If it doesn't, close OPTCGSim and open it from the **OPTCGSim + Trainer** shortcut.
-How: while OPTCGSim updates, the mod leaves a small `doorstop_config.ini` in the patcher's new files, so the restarted OPTCGSim
-loads it; the mod deletes that file as soon as it starts, so opening `OPTCGSim.exe` directly still starts the game without the mod.
-No OPTCGSim file is changed.
+The mod survives updates: OPTCGSim's patcher keeps `winhttp.dll`, and the mod itself is outside its folder.
+The patcher deletes `doorstop_config.ini`, so while OPTCGSim updates the mod puts it back among the patcher's new files: OPTCGSim
+restarts with the mod, and it keeps starting with the mod however you open it. If it doesn't, close OPTCGSim and open it from the
+**OPTCGSim + Trainer** shortcut. No OPTCGSim file is changed.
 If an update changes something the mod uses, that part turns itself off and a small line at the top of the screen says so;
 OPTCGSim keeps working as usual. When a fixed version is out, the update line above the OPTCG TRAINER button offers it.
 
 ## Uninstall
 
-Double-click **`Uninstall OPTCG Trainer`** (in the folder you extracted). It removes `winhttp.dll`, the shortcuts and
-the mod. Your notes and log copies stay in `%LOCALAPPDATA%\OPTCGTrainer`: delete that folder to remove them too.
+Double-click **`Uninstall OPTCG Trainer`** (in `%LOCALAPPDATA%\OPTCGTrainer`). It removes `winhttp.dll`, `doorstop_config.ini`, the
+shortcuts and the mod. Your notes and log copies stay in `%LOCALAPPDATA%\OPTCGTrainer`: delete that folder to remove them too.
 
 ## Problems?
 
