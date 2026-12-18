@@ -1,4 +1,4 @@
-// Event Coach sul sito (0.5.0, contratto "coach-sync": docs/api-sito.md, punto 7). Il sito è solo il magazzino:
+// Event Coach sul sito (0.5.0, contratto in docs/site-api.md). Il sito è solo il magazzino:
 //   scarica  GET /api/coach/games?since=<rev>   le partite segnate a mano nell'estensione di Chrome (altri sim): in
 //            coach.json (remote), contano nel coach come quelle aggiunte a mano; le lapidi le tolgono
 //   carica   PUT /api/coach/state               lo stato del coach (evento, numeri fissati dei giorni, partite di Batsu

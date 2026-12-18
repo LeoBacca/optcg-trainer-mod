@@ -1,7 +1,7 @@
 // OPTCG Trainer — mod per OPTCGSim. Porta OPTCG Trainer dentro il sim:
 //   menu principale  il pulsante OPTCG TRAINER (MenuButton.cs)
 //   in partita       Add note, Focus mode, a fine partita "apri su OPTCG Trainer" (GameUi.cs, Match.cs)
-//   sito             collegamento dell'account e caricamento di log e note (Account.cs, docs/api-sito.md)
+//   sito             collegamento dell'account e caricamento di log e note (Account.cs, docs/site-api.md)
 //   aggiornamenti    "Update to x.y.z" sopra il pulsante quando su GitHub c'è una release nuova (Updater.cs)
 //   multiplayer      il codice della stanza di OPBounty messo da solo nel campo di Private (PasteCode.cs)
 //   Event Coach      un piano di partite per un torneo: Setup da Settings, Today e Stats, il riquadro in Private, la riga a fine
