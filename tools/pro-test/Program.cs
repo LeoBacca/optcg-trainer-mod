@@ -178,6 +178,15 @@ static class Program
         Eq("dalle 4: sì", Coach.Past("2026-11-21", Coach.DayOf(sun.AddHours(4))), true);
         foreach (var strange in new[] { null, "", "21/11/2026" }) Eq($"data «{strange}»: non si sa, quindi no", Coach.Past(strange, sun), false);
 
+        Console.WriteLine("l'evento che l'account ha già sul sito, da un altro PC");
+        Eq("deve ancora venire: resta", Coach.SiteEventStays("suo", "2026-11-21", "mio", sat.AddDays(-9)), true);
+        Eq("anche se qui non c'è un evento", Coach.SiteEventStays("suo", "2026-11-21", null, sat.AddDays(-9)), true);
+        Eq("è oggi: resta", Coach.SiteEventStays("suo", "2026-11-21", "mio", sat), true);
+        Eq("è passato: si manda quello di questo PC", Coach.SiteEventStays("suo", "2026-11-21", "mio", sun), false);
+        Eq("è lo stesso: si aggiorna", Coach.SiteEventStays("mio", "2026-11-21", "mio", sat.AddDays(-9)), false);
+        Eq("senza una data: resta", Coach.SiteEventStays("suo", null, "mio", sun), true);
+        Eq("sul sito non c'è: si manda", Coach.SiteEventStays(null, null, "mio", sun), false);
+
         Console.WriteLine("chi è l'account, da GET /api/me");
         Eq("l'id", ProRule.UserId(Pro("null")), "abc");
         Eq("anche di chi non è Pro", ProRule.UserId(Me("{\"id\":\"abc\",\"isPro\":false}")), "abc");

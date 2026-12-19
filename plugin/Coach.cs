@@ -362,6 +362,10 @@ namespace OPTCGTrainer
         /// Il torneo è passato: il suo giorno è prima di oggi (il giorno dell'evento vale ancora). Senza una data non si sa, quindi no.
         internal static bool Past(string eventDate, DateTime today) => Day(eventDate) < today;
 
+        /// Il primo invio con un account (CoachSync.Put): l'evento che ha già sul sito, di un altro PC, resta. Lo stesso, o uno passato, no.
+        internal static bool SiteEventStays(string theirId, string theirDate, string myId, DateTime today) =>
+            theirId != null && theirId != myId && !Past(theirDate, today);
+
         /// Il giorno del coach per un'ora del PC: finisce alle 4:00 di notte (una sessione 23:30–00:30 resta un giorno solo).
         internal static DateTime DayOf(DateTime local) => local.AddHours(-DayStartsAt).Date;
 

@@ -3,7 +3,8 @@
 //            coach.json (remote), contano nel coach come quelle aggiunte a mano; le lapidi le tolgono
 //   carica   PUT /api/coach/state               lo stato del coach (evento, numeri fissati dei giorni, partite di Batsu
 //            giorno per giorno) che l'estensione somma alle sue partite per mostrare lo stesso obiettivo del giorno.
-//            L'evento che l'account ha già sul sito da un altro PC non si sostituisce, finché qui non se ne imposta uno (Put)
+//            L'evento che l'account ha già sul sito da un altro PC non si sostituisce, finché qui non se ne imposta uno o finché
+//            non è passato (Put)
 // Quando: alla partenza, aprendo il coach o Private, dopo una partita, e ogni 5 minuti (scarica); dopo che è cambiato
 // qualcosa nel coach (carica: solo se lo stato è diverso da quello già mandato, al più ogni 10 secondi).
 // Sim non collegato, sito giù o senza queste strade: il coach funziona come prima, niente a schermo (una riga nel log della mod).
@@ -128,7 +129,8 @@ namespace OPTCGTrainer
                     yield return Account.Call("GET", "/api/coach/state", null, (s, b) => { status = s; body = b; });
                     if (status != 200) { pushWanted = true; Problem("GET /api/coach/state", status, ref nextPush); yield break; }
                     var theirs = (body?["state"] as JObject)?["event"] as JObject;
-                    if (theirs != null && (string)theirs["id"] != (string)(state["event"] as JObject)?["id"])
+                    if (theirs != null && Coach.SiteEventStays((string)theirs["id"] ?? "", (string)theirs["eventDate"],
+                        (string)(state["event"] as JObject)?["id"], Coach.DayOf(CoachStore.Now)))
                     {
                         Plugin.Log.LogInfo("coach: questo account ha già un evento sul sito, di un altro PC: resta quello");
                         yield break;
