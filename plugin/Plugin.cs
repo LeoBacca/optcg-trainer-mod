@@ -2,7 +2,7 @@
 //   menu principale  il pulsante OPTCG TRAINER (MenuButton.cs)
 //   in partita       Add note, Focus mode, a fine partita "apri su OPTCG Trainer" (GameUi.cs, Match.cs)
 //   sito             collegamento dell'account e caricamento di log e note (Account.cs, docs/site-api.md)
-//   aggiornamenti    "Update to x.y.z" sopra il pulsante quando su GitHub c'è una release nuova (Updater.cs)
+//   aggiornamenti    quando su GitHub c'è una release nuova la mod si aggiorna da sola; lo dice la riga sopra il pulsante (Updater.cs)
 //   multiplayer      il codice della stanza di OPBounty messo da solo nel campo di Private (PasteCode.cs)
 //   Event Coach      un piano di partite per un torneo: Setup da Settings, Today e Stats, il riquadro in Private, la riga a fine
 //                    partita (CoachUi.cs e le altre Coach*.cs; i calcoli in Coach.cs, i file in CoachStore.cs e CoachFiles.cs)
@@ -29,8 +29,8 @@ namespace OPTCGTrainer
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static Sprite LogoSprite;
-        internal static ConfigEntry<bool> FocusMode, FocusFullscreen, CheckUpdates, PasteOPBountyCode, RightClickDraw;
-        internal static ConfigEntry<string> WindowBeforeFocus;
+        internal static ConfigEntry<bool> FocusMode, FocusFullscreen, CheckUpdates, AutoUpdate, PasteOPBountyCode, RightClickDraw;
+        internal static ConfigEntry<string> WindowBeforeFocus, WrongUpdate;
         static ConfigEntry<string> site;
         internal static string SiteUrlOverride;
         internal static string SiteUrl => SiteUrlOverride ?? site.Value;
@@ -182,7 +182,9 @@ namespace OPTCGTrainer
             FocusMode = Config.Bind("Game", "FocusMode", false, "Focus mode: during a game, hide everything except the board, the choices, Back to Main and Concede.");
             RightClickDraw = Config.Bind("Game", "RightClickDraw", true, "Hold right-click during a match to draw on the board. Left-click clears the drawing.");
             FocusFullscreen = Config.Bind("Game", "FocusFullscreen", true, "Focus mode also turns the window into full screen (like F11 in a browser). Turning Focus mode off brings the window back.");
-            CheckUpdates = Config.Bind("Updates", "Check", true, "When OPTCGSim starts, ask GitHub if there's a newer OPTCG Trainer. If there is, the line above the OPTCG TRAINER button offers it: nothing is downloaded until you click.");
+            CheckUpdates = Config.Bind("Updates", "Check", true, "When OPTCGSim starts, ask GitHub if there's a newer OPTCG Trainer. Off: no updates at all.");
+            AutoUpdate = Config.Bind("Updates", "AutoUpdate", true, "Install a newer OPTCG Trainer by itself: the mod downloads only its own file, checks it and puts it in place, and the next start of OPTCGSim uses it. Off: the line above the OPTCG TRAINER button offers it, and nothing is downloaded until you click.");
+            WrongUpdate = Config.Bind("Updates", "WrongUpdate", "", "Used by the mod: an update that wasn't right, so it isn't downloaded again at every start. Leave it empty.");
             WindowBeforeFocus = Config.Bind("Game", "WindowBeforeFocus", "", "Used by the mod: the window to go back to when Focus mode is turned off. Leave it empty.");
             PasteOPBountyCode = Config.Bind("Multiplayer", "PasteOPBountyCode", true, "When the OPBounty program copies a room code for you (PLEASE PASTE LOBBY CODE), put it in the Join field of the Private screen by itself. You still press Join.");
             DevCommands.Init();

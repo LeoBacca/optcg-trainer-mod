@@ -30,8 +30,9 @@ WHAT IT CHANGES
   missing, close OPTCGSim and open it from the "OPTCGSim + Trainer" shortcut.
 - Everything else is in %LOCALAPPDATA%\OPTCGTrainer.
 - It doesn't change the rules, the cards or the network of the game.
-- It talks to optcgtrainer.com, and only after you link your account. When the game starts it also asks
-  GitHub if there's a newer OPTCG Trainer (nothing is downloaded until you click "Update").
+- It talks to optcgtrainer.com, and only after you link your account.
+- When the game starts it asks GitHub if there's a newer OPTCG Trainer. If there is, it installs it by itself
+  and you have it the next time you open OPTCGSim.
 
 UNINSTALL
 Double-click "Uninstall OPTCG Trainer".

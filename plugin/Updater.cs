@@ -1,8 +1,10 @@
-// L'aggiornamento con un clic. All'avvio la mod guarda le release di github.com/LeoBacca/optcg-trainer-mod: se ce n'è una
-// più nuova con il file OPTCGTrainer.dll, la riga sopra il pulsante OPTCG TRAINER dice "Update to x.y.z: click here".
-// Il clic scarica solo quel file, lo controlla (l'impronta sha256 che dà GitHub, e dentro il dll la versione della release)
-// e lo mette al posto del vecchio: il sim lascia sostituire il dll anche mentre gira, la versione nuova parte al prossimo
-// avvio. Il dll vecchio resta in BepInEx\updates (per tornare indietro a mano). BepInEx e winhttp.dll non si toccano.
+// La mod si aggiorna da sola. All'avvio guarda le release di github.com/LeoBacca/optcg-trainer-mod: se ce n'è una più nuova con il
+// file OPTCGTrainer.dll scarica solo quel file, lo controlla (l'impronta sha256 che dà GitHub, e dentro il dll la versione della
+// release) e lo mette al posto del vecchio: il sim lascia sostituire il dll anche mentre gira, la versione nuova parte al prossimo
+// avvio. La riga sopra il pulsante OPTCG TRAINER lo dice. Il dll vecchio resta in BepInEx\updates (per tornare indietro a mano).
+// BepInEx e winhttp.dll non si toccano. Vale anche con la mod in pausa: non passa da ProGate.
+// Con Updates.AutoUpdate spento la riga dice "Update to x.y.z: click here" e fa tutto il clic. Il clic resta anche quando
+// l'aggiornamento non riesce; una release sbagliata da sola non si riprova.
 // Pubblicare una release con OPTCGTrainer.dll = mandare l'aggiornamento a tutti (tools\pacchetto.ps1 lo prepara).
 using System;
 using System.Collections;
@@ -38,7 +40,7 @@ namespace OPTCGTrainer
         {
             State.Available => $"<b><color={Look.GoldHex}>Update to {newVersion}: click here</color></b>",
             State.Downloading => $"Downloading {newVersion}...",
-            State.Ready => $"<b><color={Look.GoldHex}>Updated to {newVersion}. Restart OPTCGSim to finish</color></b>",
+            State.Ready => $"<b><color={Look.GoldHex}>Updated to {newVersion} · restart OPTCGSim to use it</color></b>",
             State.Failed => "Update failed. Click here to try again",
             _ => null,
         };
@@ -53,13 +55,18 @@ namespace OPTCGTrainer
 
         static IEnumerator Check()
         {
-            using var web = UnityWebRequest.Get(ReleasesUrl());
+            var from = ReleasesUrl();
+            using var web = UnityWebRequest.Get(from);
             web.timeout = 20;
             web.SetRequestHeader("Accept", "application/vnd.github+json");
             yield return web.SendWebRequest();
             if (web.result != UnityWebRequest.Result.Success) { Plugin.Log.LogInfo("aggiornamenti: GitHub non risponde (" + web.error + ")"); yield break; }
             try { Pick(JArray.Parse(web.downloadHandler.text)); }
             catch (Exception e) { Plugin.Log.LogWarning("aggiornamenti: risposta di GitHub non letta: " + e.Message); }
+            // nelle prove mai da sola dal GitHub vero: al posto del dll delle prove finirebbe quello pubblico, che usa i dati veri
+            if (!Plugin.AutoUpdate.Value || (DevCommands.Enabled && from == Releases)) yield break;
+            if (Plugin.WrongUpdate.Value == sha256) Plugin.Log.LogInfo("aggiornamenti: questo file non andava già bene, resta il clic");
+            else Install();
         }
 
         // la release più nuova (anche le beta) che abbia il dll con la sua impronta; le bozze GitHub non le mostra a nessuno
@@ -104,7 +111,7 @@ namespace OPTCGTrainer
         {
             using (var hash = SHA256.Create())
                 if (BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant() != sha256)
-                    throw new Exception("l'impronta del file non è quella di GitHub");
+                    throw Wrong("l'impronta del file non è quella di GitHub");
 
             // fuori da plugins (BepInEx carica ogni .dll che trova lì), ma sullo stesso disco: gli spostamenti non si fermano a metà
             var dir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "updates")).FullName;
@@ -115,12 +122,13 @@ namespace OPTCGTrainer
                 fs.Write(bytes, 0, bytes.Length);
                 fs.Flush(true);
             }
-            // un dll sbagliato nella release farebbe chiedere l'aggiornamento a ogni avvio: si controlla la versione che ha dentro
-            var inside = AssemblyName.GetAssemblyName(fresh).Version;
+            // un dll sbagliato nella release farebbe ripartire l'aggiornamento a ogni avvio: si controlla la versione che ha dentro
+            Version inside = null;
+            try { inside = AssemblyName.GetAssemblyName(fresh).Version; } catch (BadImageFormatException) { /* non è un dll */ }
             if (inside == null || new Version(inside.Major, inside.Minor, inside.Build) != Normal(newVersion))
             {
                 File.Delete(fresh);
-                throw new Exception($"dentro il file c'è la versione {inside}, non la {newVersion}");
+                throw Wrong($"dentro il file c'è la versione {inside}, non la {newVersion}");
             }
 
             var current = Plugin.Instance.Info.Location;
@@ -132,6 +140,14 @@ namespace OPTCGTrainer
             // di copie vecchie ne basta una: quella di prima di questo aggiornamento
             foreach (var f in Directory.GetFiles(dir, "OPTCGTrainer-*.dll"))
                 if (!string.Equals(f, old, StringComparison.OrdinalIgnoreCase)) try { File.Delete(f); } catch { }
+        }
+
+        // la release è sbagliata, e riscaricarla a ogni avvio non cambia niente: da solo quel file non si riprova più. Si ricorda
+        // l'impronta e non il numero: se il dll della stessa release viene rifatto, riparte da solo
+        static Exception Wrong(string why)
+        {
+            Plugin.WrongUpdate.Value = sha256;
+            return new Exception(why);
         }
 
         static void Fail(string why)

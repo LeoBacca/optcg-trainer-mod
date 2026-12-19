@@ -119,17 +119,22 @@ The mod only reads that code: it never talks to OPBounty. And the mod keeps its 
   *Share link* also makes that replay public, and *Watch Shared Replay* asks for the replay in the link you paste. Every 6 hours the
   mod asks if your account is Pro (without internet the last answer is good for 7 days).
   You can remove the link any time from OPTCG Trainer → Settings → *OPTCGSim linked*. Linking another account removes the old link.
-- When OPTCGSim starts it asks GitHub (this page) if there's a newer version of the mod. It sends nothing about you or your games.
+- When OPTCGSim starts it asks GitHub (this page) if there's a newer version of the mod, and downloads it from here if there is.
+  It sends nothing about you or your games.
 - The code is all here: read it, build it yourself if you prefer.
 
-## Updating the mod (from 0.4.0)
+## Updating the mod
 
-When a new version is out, the small line above the **OPTCG TRAINER** button says **Update to x.y.z: click here**.
-Click it: the mod downloads only its own file (`OPTCGTrainer.dll`) from the Releases page, checks it's exactly the one published
-there, and puts it in place. Then restart OPTCGSim. Nothing is downloaded until you click, and your notes and link stay as they are.
+**From 0.8.1 the mod updates itself.** When OPTCGSim starts and a new version is out, the mod downloads only its own file
+(`OPTCGTrainer.dll`) from the Releases page, checks it's exactly the one published there, and puts it in place. The small line above
+the **OPTCG TRAINER** button says **Updated to x.y.z · restart OPTCGSim to use it**: play on if you like, you'll have it the next time
+you open OPTCGSim. Your notes and link stay as they are.
 
-Don't want it to ask? Set `Check = false` under `[Updates]` in `%LOCALAPPDATA%\OPTCGTrainer\BepInEx\config\com.optcgtrainer.mod.cfg`.
-On 0.3.x there's no such line: download the new zip once and run **Install OPTCG Trainer** again.
+Prefer to choose when? Set `AutoUpdate = false` under `[Updates]` in `%LOCALAPPDATA%\OPTCGTrainer\BepInEx\config\com.optcgtrainer.mod.cfg`:
+the line says **Update to x.y.z: click here**, and nothing is downloaded until you click. `Check = false` turns updates off.
+
+Coming from an older version, click that line one last time. On 0.3.x there's no such line: download **Install OPTCG Trainer** again and
+run it once.
 
 ## When OPTCGSim updates
 
@@ -138,7 +143,7 @@ The patcher deletes `doorstop_config.ini`, so while OPTCGSim updates the mod put
 restarts with the mod, and it keeps starting with the mod however you open it. If it doesn't, close OPTCGSim and open it from the
 **OPTCGSim + Trainer** shortcut. No OPTCGSim file is changed.
 If an update changes something the mod uses, that part turns itself off and a small line at the top of the screen says so;
-OPTCGSim keeps working as usual. When a fixed version is out, the update line above the OPTCG TRAINER button offers it.
+OPTCGSim keeps working as usual. When a fixed version is out, the mod installs it by itself the next time OPTCGSim starts.
 
 ## Uninstall
 
