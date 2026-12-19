@@ -359,6 +359,9 @@ namespace OPTCGTrainer
         internal static DateTime? Day(string key) =>
             key != null && DateTime.TryParseExact(key, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : (DateTime?)null;
 
+        /// Il torneo è passato: il suo giorno è prima di oggi (il giorno dell'evento vale ancora). Senza una data non si sa, quindi no.
+        internal static bool Past(string eventDate, DateTime today) => Day(eventDate) < today;
+
         /// Il giorno del coach per un'ora del PC: finisce alle 4:00 di notte (una sessione 23:30–00:30 resta un giorno solo).
         internal static DateTime DayOf(DateTime local) => local.AddHours(-DayStartsAt).Date;
 

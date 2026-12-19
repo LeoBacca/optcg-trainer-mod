@@ -117,7 +117,7 @@ namespace OPTCGTrainer
             // lo stato si ricalcola solo dove si vede (menu, Settings, Private): in partita il canvas del menu resta acceso, Settings no
             var st = (menuButton != null && host.go_Settings != null && host.go_Settings.activeInHierarchy) || (settingsButton != null && settingsButton.activeInHierarchy)
                 || (host.go_IPAddress != null && host.go_IPAddress.activeInHierarchy) ? State : state;
-            var regionalPlan = CoachRegional.Plan;
+            var regionalPlan = CoachRegional.LivePlan;
 
             // il pulsante del menu segue Settings (Batsu accende e spegne i pulsanti del menu uno per uno) e c'è solo con un evento
             if (menuButton != null && host.go_Settings != null)

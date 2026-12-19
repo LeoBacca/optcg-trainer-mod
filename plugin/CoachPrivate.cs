@@ -33,7 +33,7 @@ namespace OPTCGTrainer
 
         static void UpdatePrivateBox(CoachState st, bool inPrivate)
         {
-            var plan = CoachRegional.Plan;
+            var plan = CoachRegional.LivePlan;
             if (inPrivate && !privateWasOpen)
             {
                 quoteIndex = (quoteIndex + 1) % MentalQuotes.Length;

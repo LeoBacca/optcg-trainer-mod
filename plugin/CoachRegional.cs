@@ -27,6 +27,9 @@ namespace OPTCGTrainer
         static string CurrentScope => Account.Linked ? Account.Site + "\n" + Account.LinkId : null;
         static RegionalAccount Current => scope == CurrentScope ? account : null;
         internal static JObject Plan => Current?.Plan;
+        /// Il piano, finché il suo torneo non è passato. Uno passato resta nel Regional Coach, dove si cambia data e si riusa: nel menu, in
+        /// Settings e in Private è come se non ci fosse (se no le notti non segnate sembrano notti fallite, per sempre).
+        internal static JObject LivePlan => Plan is JObject plan && !Coach.Past((string)plan["eventDate"], Today) ? plan : null;
         internal static DateTime Today => Coach.DayOf(CoachStore.Now);
         internal static int Pending => Current?.pending.Count ?? 0;
         internal static string Status { get; private set; }

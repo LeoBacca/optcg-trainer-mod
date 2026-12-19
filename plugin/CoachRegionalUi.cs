@@ -15,7 +15,7 @@ namespace OPTCGTrainer
         static string bedtimeDraft, sleepError;
         static TMP_InputField bedtimeField;
 
-        static string DefaultCoachTab => CoachRegional.Plan != null || (Account.Linked && State == null)
+        static string DefaultCoachTab => CoachRegional.LivePlan != null || (Account.Linked && State == null)
             ? "regional" : State != null ? "today" : "setup";
 
         static void ResetRegional()

@@ -38,7 +38,7 @@ Open it from *Settings › EVENT COACH* (once your event is set, it's in the mai
 - *Stats*: a calendar of the games you played, win rate going first and second, **your decks** (win rate of every
   leader you played: click one to see its matchups), matchups by opponent leader, games per week against your plan.
 - The Private screen shows today's goal and your streak in its right column. With a Regional plan the matchup targets, your sleep and
-  the moods of the day are there too. Click a part of it to open that page of the coach.
+  the moods of the day are there too, until the day of the event. Click a part of it to open that page of the coach.
 - At the end of each game a line tells you if it counted, with three buttons: **WON · LOST · DON'T COUNT**. The result read from
   the log is already lit: click to change it.
 - Lost the connection, or the game froze? The game still counts, and in *Today* you say if you **won or lost** it.

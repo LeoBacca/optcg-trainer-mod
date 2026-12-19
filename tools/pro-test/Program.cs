@@ -1,4 +1,5 @@
-// Prova delle regole del blocco (plugin/ProRule.cs) e di chi sono le partite (plugin/MatchFile.cs), senza il sim e con l'ora finta.
+// Prova delle regole del blocco (plugin/ProRule.cs), di chi sono le partite (plugin/MatchFile.cs) e dei tornei passati (plugin/Coach.cs),
+// senza il sim e con l'ora finta.
 // Esce con 1 se una prova non va.
 using System;
 using System.Collections.Generic;
@@ -168,6 +169,14 @@ static class Program
         Eq("con B, dopo: niente da assegnare", MatchFile.Adopt(all, Site, "B").Count, 0);
         Eq("e niente di A parte con B", Goes(all, "B"), "diB");
         Eq("il proprietario resta scritto nel file", JsonConvert.DeserializeObject<MatchFile>(JsonConvert.SerializeObject(old)).owner, "A");
+
+        Console.WriteLine("il torneo è passato?");
+        DateTime sat = new DateTime(2026, 11, 21), sun = sat.AddDays(1);
+        Eq("il giorno prima: no", Coach.Past("2026-11-21", sat.AddDays(-1)), false);
+        Eq("il giorno dell'evento: no", Coach.Past("2026-11-21", sat), false);
+        Eq("alle 3:30 di notte è ancora il giorno dell'evento", Coach.Past("2026-11-21", Coach.DayOf(sun.AddHours(3.5))), false);
+        Eq("dalle 4: sì", Coach.Past("2026-11-21", Coach.DayOf(sun.AddHours(4))), true);
+        foreach (var strange in new[] { null, "", "21/11/2026" }) Eq($"data «{strange}»: non si sa, quindi no", Coach.Past(strange, sun), false);
 
         Console.WriteLine("chi è l'account, da GET /api/me");
         Eq("l'id", ProRule.UserId(Pro("null")), "abc");
