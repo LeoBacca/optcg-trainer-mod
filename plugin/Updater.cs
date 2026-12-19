@@ -28,11 +28,50 @@ namespace OPTCGTrainer
         enum State { None, Available, Downloading, Ready, Failed }
         static State state;
         static Version newVersion;
-        static string url, sha256;
+        static string url, sha256, currentPath;
 
         internal static void Init()
         {
+            currentPath = Plugin.Instance.Info.Location;
+            TidyPlugins();
             if (Plugin.CheckUpdates.Value) Plugin.Instance.StartCoroutine(Check());
+        }
+
+        // Se un aggiornamento prima aveva lasciato il dll nuovo accanto al vecchio (antivirus o chiusura a forza), ora che la
+        // versione nuova è partita si toglie il vecchio (solo versioni più basse: un altro sim può aver appena messo una versione
+        // uguale o più nuova) e si rimette il nome solito OPTCGTrainer.dll.
+        static void TidyPlugins()
+        {
+            try
+            {
+                var mine = Parse(Plugin.Version);
+                var plugins = Path.GetDirectoryName(currentPath);
+                if (mine == null || string.IsNullOrEmpty(plugins) || !Directory.Exists(plugins)) return;
+                var canonical = Path.Combine(plugins, AssetName);
+                if (!File.Exists(currentPath) && File.Exists(canonical)) currentPath = canonical;
+                foreach (var f in Directory.GetFiles(plugins, "OPTCGTrainer*.dll"))
+                {
+                    if (SamePath(f, currentPath)) continue;
+                    var ver = FileVersion(f);
+                    if (ver == null || ver >= mine) continue;
+                    var dir = Directory.CreateDirectory(Path.Combine(Paths.BepInExRootPath, "updates")).FullName;
+                    var backup = Path.Combine(dir, $"OPTCGTrainer-{ver}.dll");
+                    try
+                    {
+                        if (File.Exists(backup)) File.Delete(f);
+                        else File.Move(f, backup);
+                        Plugin.Log.LogInfo($"aggiornamenti: tolto il dll vecchio rimasto accanto ({Path.GetFileName(f)})");
+                    }
+                    catch (Exception e) { Plugin.Log.LogInfo("aggiornamenti: dll vecchio non tolto: " + e.Message); }
+                }
+                if (!SamePath(currentPath, canonical) && File.Exists(currentPath) && !File.Exists(canonical))
+                {
+                    File.Move(currentPath, canonical);
+                    currentPath = canonical;
+                    Plugin.Log.LogInfo("aggiornamenti: rimesso il nome " + AssetName);
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogInfo("aggiornamenti: pulizia plugins rimandata: " + e.Message); }
         }
 
         /// La riga per il menu (null = niente da dire, resta lo stato del collegamento).
@@ -123,24 +162,56 @@ namespace OPTCGTrainer
                 fs.Flush(true);
             }
             // un dll sbagliato nella release farebbe ripartire l'aggiornamento a ogni avvio: si controlla la versione che ha dentro
-            Version inside = null;
-            try { inside = AssemblyName.GetAssemblyName(fresh).Version; } catch (BadImageFormatException) { /* non è un dll */ }
-            if (inside == null || new Version(inside.Major, inside.Minor, inside.Build) != Normal(newVersion))
+            var inside = FileVersion(fresh);
+            if (inside == null || inside != Normal(newVersion))
             {
                 File.Delete(fresh);
                 throw Wrong($"dentro il file c'è la versione {inside}, non la {newVersion}");
             }
 
-            var current = Plugin.Instance.Info.Location;
+            var current = currentPath ?? Plugin.Instance.Info.Location;
+            var plugins = Path.GetDirectoryName(current);
+            var canonical = Path.Combine(plugins, AssetName);
             var old = Path.Combine(dir, $"OPTCGTrainer-{Plugin.Version}.dll");
-            if (File.Exists(old)) File.Delete(old);
-            File.Move(current, old);
-            try { File.Move(fresh, current); }
-            catch { File.Move(old, current); throw; }
+            // prima il nuovo accanto al vecchio: con due dll della mod BepInEx carica il più nuovo, quindi da qui è già installata. In
+            // plugins ce n'è sempre uno buono, anche se il sim si ferma a metà o un antivirus tiene un file
+            var next = Path.Combine(plugins, $"OPTCGTrainer-{newVersion}.dll");
+            if (SamePath(next, current)) next = Path.Combine(plugins, $"OPTCGTrainer-{newVersion}-new.dll");
+            if (File.Exists(next)) File.Delete(next);
+            File.Move(fresh, next);
+            try
+            {
+                if (File.Exists(old)) File.Delete(old);
+                if (File.Exists(current)) File.Move(current, old);
+                if (!SamePath(current, canonical) && File.Exists(canonical))
+                {
+                    var cv = FileVersion(canonical);
+                    if (cv != null && cv < Normal(newVersion)) File.Delete(canonical);
+                }
+                if (!File.Exists(canonical))
+                {
+                    File.Move(next, canonical);
+                    currentPath = canonical;
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogInfo("aggiornamenti: il dll nuovo resta accanto al vecchio: " + e.Message); }
             // di copie vecchie ne basta una: quella di prima di questo aggiornamento
             foreach (var f in Directory.GetFiles(dir, "OPTCGTrainer-*.dll"))
                 if (!string.Equals(f, old, StringComparison.OrdinalIgnoreCase)) try { File.Delete(f); } catch { }
         }
+
+        static Version FileVersion(string path)
+        {
+            try
+            {
+                var v = AssemblyName.GetAssemblyName(path).Version;
+                return v != null ? Normal(v) : null;
+            }
+            catch { return null; }
+        }
+
+        static bool SamePath(string a, string b) =>
+            string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 
         // la release è sbagliata, e riscaricarla a ogni avvio non cambia niente: da solo quel file non si riprova più. Si ricorda
         // l'impronta e non il numero: se il dll della stessa release viene rifatto, riparte da solo
