@@ -26,7 +26,6 @@ namespace OPTCGTrainer
             "go_ReportButton", "go_ReportYes", "go_ReportNo", "go_ReportFeedback",
             "go_DownloadLog", "go_ReportBug", "go_SaveGameState", "go_RequestCancelBtn",
             "go_GameStateRestartTurn", "go_GameStateBackTurn", "go_GameStateForwardTurn",
-            "go_MusicToggle", "go_SoundToggle",
         };
 
         static GameplayLogicScript game;
@@ -450,6 +449,7 @@ namespace OPTCGTrainer
                 var go = AccessTools.Field(typeof(GameplayLogicScript), name)?.GetValue(game) as GameObject;
                 if (go != null) SetHidden(go, on);
             }
+            foreach (var b in Look.SmallButtons(game)) SetHidden(b, on); // audio, musica e «▶»
             // il pulsante "Open OPBounty" in alto a destra (non è del GameplayLogicScript)
             foreach (var b in UnityEngine.Object.FindObjectsByType<Button>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
