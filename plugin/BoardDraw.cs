@@ -5,6 +5,7 @@
 //   - in Settings (a sinistra, sotto Resolution) c'è la casella «Right-click draw» per accenderlo o spegnerlo.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using TMPro;
@@ -404,7 +405,11 @@ namespace OPTCGTrainer
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
             rt.pivot = new Vector2(0f, 0.5f);
             float leftX = resLocal.x - 110f * k;
-            float toggleY = resLocal.y - 108f * k;
+            // sotto Resolution; dalla 1.46b lì c'è «Quick Target Exclusions», e allora sotto all'ultima cosa di Batsu in quella colonna
+            float last = canvas.transform.Cast<Transform>().Where(t => t.gameObject.activeSelf && !t.name.StartsWith("OPTCGTrainer"))
+                .Select(t => Look.In((RectTransform)canvas.transform, t.gameObject))
+                .Where(r => r.xMin < leftX + 220f * k && r.xMax > leftX && r.yMax < resLocal.y).Select(r => r.yMin).DefaultIfEmpty(resLocal.y).Min();
+            float toggleY = Mathf.Min(resLocal.y - 108f * k, last - 34f * k);
             rt.anchoredPosition = new Vector2(leftX, toggleY);
 
             if (settingsHint != null)
