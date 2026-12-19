@@ -36,7 +36,7 @@ A game and its notes are uploaded only with the account they were played with: t
 moment of the game at that line. The token is stored in `%LOCALAPPDATA%\OPTCGTrainer\account.json`, it's sent only to the
 site in the mod settings, never through a redirect, and you can remove it any time from Settings → *OPTCGSim linked*.
 
-## Pro access (from 0.8.0)
+## Pro access (from 0.8.1)
 The mod works only while the linked account is Pro (`plugin/ProRule.cs` is the rule, `plugin/ProGate.cs` the switch). It reads two
 fields of `user` in `GET /api/me`: `isPro`, and `proAccessUntil` (ISO date; missing or `null` = no known end).
 - It's on when, at the last good answer, `isPro` was true, `proAccessUntil` hasn't passed, and that answer is less than 7 days old.

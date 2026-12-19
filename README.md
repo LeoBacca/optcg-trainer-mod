@@ -20,7 +20,7 @@ Step-by-step guide with pictures: **[optcgtrainer.com/mod](https://optcgtrainer.
 4. In the main menu press the blue **OPTCG TRAINER** button. Your browser opens OPTCG Trainer: check the code is the same
    you see in the sim and press **Link**. You do this once.
 
-**From 0.8.0 the account you link needs Pro access.** Without it the mod pauses: OPTCGSim works as if the mod wasn't there, and the
+**From 0.8.1 the account you link needs Pro access.** Without it the mod pauses: OPTCGSim works as if the mod wasn't there, and the
 main menu shows a small notice with *Get Pro*, *Check again* and *Link another account*. Nothing is deleted: your notes, games and
 coach data are back as soon as the account is Pro again. The games you play while the mod is paused aren't uploaded and don't count
 in the Event Coach. You can add one by hand with *+ Add game*, but it counts for the day you add it. Updating the mod works either way.
