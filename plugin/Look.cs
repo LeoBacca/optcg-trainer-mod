@@ -1,6 +1,9 @@
 // Lo stile della mod, in un posto solo: copie dei pulsanti di Batsu (così sembrano del sim), il blu, il logo,
 // le scritte bianche. I pulsanti si copiano sempre ACCANTO all'originale, mai dentro: Batsu cerca le scritte
 // dentro i suoi oggetti per tradurle (vedi HostJoinScript.TranslateButtonObject).
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -141,6 +144,34 @@ namespace OPTCGTrainer
             rt.anchorMax = new Vector2(x + w, 1 - y);
             rt.offsetMin = rt.offsetMax = Vector2.zero;
             rt.pivot = new Vector2(0.5f, 0.5f);
+        }
+
+        /// Dove sta un oggetto di Batsu, nelle misure del suo canvas.
+        internal static Rect In(RectTransform canvas, GameObject go)
+        {
+            var c = new Vector3[4];
+            ((RectTransform)go.transform).GetWorldCorners(c);
+            Vector2 min = canvas.InverseTransformPoint(c[0]), max = canvas.InverseTransformPoint(c[2]);
+            return new Rect(min, max - min);
+        }
+
+        /// I tasti piccoli di Batsu in alto a destra, uno sotto l'altro: audio, musica e, dalla 1.46b, «▶» (Quick Target). Si riconoscono
+        /// da quello della musica (stessa colonna, stessa misura) e non dal nome: se Batsu ne aggiunge un altro, c'è anche lui.
+        internal static IEnumerable<GameObject> SmallButtons(GameplayLogicScript game)
+        {
+            var music = game != null ? AccessTools.Field(typeof(GameplayLogicScript), "go_MusicToggle")?.GetValue(game) as GameObject : null;
+            if (music == null) yield break;
+            var like = (RectTransform)music.transform;
+            foreach (Transform t in like.parent)
+                if (t is RectTransform rt && rt.rect.size == like.rect.size && Mathf.Abs(rt.localPosition.x - like.localPosition.x) < 1
+                    && t.GetComponent<Button>() != null) yield return t.gameObject;
+        }
+
+        /// Fin dove può salire la mod in quella colonna, nelle misure del canvas: sotto l'ultimo di quei tasti, con il loro passo.
+        internal static float UnderSmallButtons(RectTransform canvas)
+        {
+            var all = SmallButtons(GameUi.Game).Where(b => b.activeInHierarchy).Select(b => In(canvas, b)).OrderByDescending(r => r.yMin).ToList();
+            return all.Count < 2 ? canvas.rect.yMax : all[all.Count - 1].yMin - (all[0].yMin - all[1].yMax);
         }
 
         /// true se il puntatore del mouse è sopra questo rettangolo (per non far arrivare il clic alle carte sotto).

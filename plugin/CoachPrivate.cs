@@ -1,5 +1,5 @@
 // Il riquadro dell'Event Coach nella schermata Private (proposta A, scelta da Leo il 2026-12-18). Sta nella colonna vuota a destra
-// dei formati: in alto comincia con loro, in basso finisce con «Join Game with Code», e non copre niente di Batsu.
+// dei formati, sotto ai tasti piccoli di Batsu (dalla 1.46b c'è anche «▶»; prima cominciava con i formati), e non copre niente di suo.
 // Dall'alto: l'obiettivo di oggi (con un evento), i target dei matchup e il sonno (con un piano Regional), gli umori di oggi, una
 // frase e la riga in fondo. Quello che non c'è non si disegna e il riquadro si accorcia; senza evento e senza piano non compare.
 // Le misure sono quelle del disegno: largo 520, alto 630 con tutto dentro. A 16:9 (e nelle finestre più strette) la colonna è un po'
@@ -60,7 +60,7 @@ namespace OPTCGTrainer
 
         static void DrawPrivate(RectTransform canvas, CoachState st, JObject plan)
         {
-            Rect formats = In(canvas, host.go_EasternToggle), join = In(canvas, host.go_JoinGame);
+            Rect formats = Look.In(canvas, host.go_EasternToggle), join = Look.In(canvas, host.go_JoinGame);
             float k = (formats.yMax - join.yMin) / 630;          // quanto vale un pixel del disegno nel canvas di Batsu
             float room = (canvas.rect.xMax - formats.xMax) / k;  // la colonna: 622 nel disegno, 551 a 16:9
             float w = Mathf.Min(520, room - 44), inner = w - 2 * Pad;
@@ -70,7 +70,7 @@ namespace OPTCGTrainer
             box.SetParent(canvas, false);
             box.pivot = new Vector2(0, 1);
             box.localScale = new Vector3(k, k, 1);
-            box.localPosition = new Vector2(formats.xMax + Mathf.Min(48, (room - w) / 2) * k, formats.yMax);
+            box.localPosition = new Vector2(formats.xMax + Mathf.Min(48, (room - w) / 2) * k, Mathf.Min(formats.yMax, Look.UnderSmallButtons(canvas)));
 
             float y = 0, today = 0;
             if (st != null) today = y = PrivateToday(box, st, w);
@@ -103,15 +103,6 @@ namespace OPTCGTrainer
             if (st != null) CoachLook.Hot(box, 0, 0, w, today, () => Open("today"));
             CoachLook.Hot(box, 0, today, w, bottom - today, () => Open(middle));
             CoachLook.Hot(box, 0, bottom, w, y - bottom, () => Open(last));
-        }
-
-        /// Dove sta un oggetto di Batsu, nelle misure del suo canvas.
-        static Rect In(RectTransform canvas, GameObject go)
-        {
-            var c = new Vector3[4];
-            ((RectTransform)go.transform).GetWorldCorners(c);
-            Vector2 min = canvas.InverseTransformPoint(c[0]), max = canvas.InverseTransformPoint(c[2]);
-            return new Rect(min, max - min);
         }
 
         /// Una scritta che, se è troppo lunga, si rimpicciolisce.

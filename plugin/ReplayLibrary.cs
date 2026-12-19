@@ -39,6 +39,7 @@ namespace OPTCGTrainer
         static readonly Color SharedTintBg = new Color(0.29f, 0.50f, 0.88f, 0.24f);
 
         static GameObject source, entry, shade;
+        static Vector2 entryCanvas; // quanto era grande il canvas quando entry è andato al suo posto
         static RectTransform pageRoot, bodyLayer, popupLayer;
         static TextMeshProUGUI statsText, statusText, filterBtnText;
         static Image filterBtnBg;
@@ -77,13 +78,17 @@ namespace OPTCGTrainer
                     {
                         var canvas = source.GetComponentInParent<Canvas>(true);
                         if (canvas != null)
-                            entry = MakeMenuButton(canvas.rootCanvas.transform, "ReplayLibrary", "Replay Room", Show, 0.77f, 0.22f, 0.16f, 0.055f);
+                        {
+                            entry = MakeMenuButton(canvas.rootCanvas.transform, "ReplayLibrary", "Replay Room", Show);
+                            entryCanvas = default;
+                        }
                     }
                 }
             }
             if (entry != null && source != null)
             {
                 bool visible = source.activeInHierarchy && !ReplayRoom.Active;
+                if (visible) PlaceEntry();
                 if (entry.activeSelf != visible) entry.SetActive(visible);
                 if (Visible && !ReplayRoom.Active && !visible) { Close(); return; }
             }
@@ -107,11 +112,23 @@ namespace OPTCGTrainer
             }
         }
 
-        static GameObject MakeMenuButton(Transform parent, string name, string label, Action click, float x, float y, float w, float h)
+        // Il pulsante nel menu: dov'è sempre stato, ma se lì arrivano i tasti piccoli di Batsu (con «▶», dalla 1.46b) comincia sotto
+        // l'ultimo. Si guarda quando compare e quando la finestra cambia forma.
+        static void PlaceEntry()
+        {
+            var canvas = (RectTransform)entry.transform.parent;
+            if (entry.activeSelf && canvas.rect.size == entryCanvas) return;
+            entryCanvas = canvas.rect.size;
+            const float fromTop = 0.22f;
+            var rt = (RectTransform)entry.transform;
+            Look.Place(rt, 0.77f, fromTop, 0.16f, 0.055f);
+            rt.anchoredPosition = new Vector2(0, Mathf.Min(0, Look.UnderSmallButtons(canvas) - (canvas.rect.yMax - fromTop * canvas.rect.height)));
+        }
+
+        static GameObject MakeMenuButton(Transform parent, string name, string label, Action click)
         {
             var button = Look.CloneButton(source, name, label, Look.Blue, () => click());
             button.transform.SetParent(parent, false);
-            Look.Place((RectTransform)button.transform, x, y, w, h);
             var t = button.GetComponentInChildren<TMP_Text>(true);
             if (t != null)
             {
