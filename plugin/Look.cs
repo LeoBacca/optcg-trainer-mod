@@ -170,7 +170,9 @@ namespace OPTCGTrainer
         /// Fin dove può salire la mod in quella colonna, nelle misure del canvas: sotto l'ultimo di quei tasti, con il loro passo.
         internal static float UnderSmallButtons(RectTransform canvas)
         {
-            var all = SmallButtons(GameUi.Game).Where(b => b.activeInHierarchy).Select(b => In(canvas, b)).OrderByDescending(r => r.yMin).ToList();
+            // appena tornati dal Deck Editor GameUi non ha ancora ritrovato il gioco (lo cerca una volta al secondo)
+            var game = GameUi.Game != null ? GameUi.Game : Object.FindAnyObjectByType<GameplayLogicScript>();
+            var all = SmallButtons(game).Where(b => b.activeInHierarchy).Select(b => In(canvas, b)).OrderByDescending(r => r.yMin).ToList();
             return all.Count < 2 ? canvas.rect.yMax : all[all.Count - 1].yMin - (all[0].yMin - all[1].yMax);
         }
 
