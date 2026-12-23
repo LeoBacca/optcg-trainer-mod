@@ -1,10 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
-using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -41,7 +40,7 @@ namespace OPTCGTrainer
         static GameObject source, entry, shade;
         static Vector2 entryCanvas; // quanto era grande il canvas quando entry è andato al suo posto
         static RectTransform pageRoot, bodyLayer, popupLayer;
-        static TextMeshProUGUI statsText, statusText, filterBtnText;
+        static TextMeshProUGUI statsText, statusText, filterBtnText, footerText;
         static Image filterBtnBg;
         static Outline filterBtnEdge;
         static TMP_InputField linkInput;
@@ -49,6 +48,7 @@ namespace OPTCGTrainer
 
         static readonly List<ReplayEntry> allEntries = new List<ReplayEntry>();
         static readonly List<ReplayEntry> filtered = new List<ReplayEntry>();
+        static readonly List<ReplayEntry> drawnRows = new List<ReplayEntry>(); // le righe sullo schermo adesso
         static readonly List<string> distinctLeaders = new List<string>();
         static FilterKind activeFilter = FilterKind.All;
         static string leaderFilter;
@@ -67,6 +67,7 @@ namespace OPTCGTrainer
 
         internal static void FollowMenu()
         {
+            TickScan();
             if (entry == null || source == null)
             {
                 if (Time.unscaledTime >= nextCheck)
@@ -190,7 +191,7 @@ namespace OPTCGTrainer
             CoachLook.Frame(pageRoot, 120, 48, 1680, 896, CoachLook.PanelLine, 2);
 
             BuildTopChrome();
-            ScanEntries();
+            StartScan();
             UpdateHeaderStats();
             SyncFilterButton();
             DrawBody();
@@ -199,13 +200,15 @@ namespace OPTCGTrainer
         internal static void Close()
         {
             opToken++;
+            scan?.Stop(); // niente letture in sottofondo durante un replay o una partita: alla prossima apertura riparte da dov'era
             filterPopupOpen = false;
             leaderPopupPage = 0;
             if (linkInput != null) { draftLink = linkInput.text ?? ""; linkInput.DeactivateInputField(); }
             if (shade != null) { shade.SetActive(false); UnityEngine.Object.Destroy(shade); }
             shade = null;
             pageRoot = bodyLayer = popupLayer = null;
-            statsText = statusText = filterBtnText = null;
+            statsText = statusText = filterBtnText = footerText = null;
+            drawnRows.Clear();
             filterBtnBg = null;
             filterBtnEdge = null;
             linkInput = null;
@@ -277,11 +280,9 @@ namespace OPTCGTrainer
                 CoachLook.Plan, CoachLook.Outline, CoachLook.Text, () =>
                 {
                     CloseFilterPopup();
-                    ScanEntries();
+                    refreshToken = opToken;
+                    StartScan();
                     UpdateHeaderStats();
-                    SyncFilterButton();
-                    DrawBody();
-                    SetStatus("Library refreshed (" + allEntries.Count + (allEntries.Count == 1 ? " match)." : " matches)."), false);
                 }, 18);
 
             UiButton(pageRoot, "LibraryClose", 1642, 72, 122, 46, "CLOSE",
@@ -419,8 +420,14 @@ namespace OPTCGTrainer
         {
             if (statsText == null) return;
             int total = allEntries.Count;
-            statsText.text = total == 0 ? "No replays found" : total == 1 ? "1 match" : total + " matches";
+            string count = total == 1 ? "1 match" : total + " matches";
+            // con i log già letti si finisce subito: la riga non deve lampeggiare
+            bool loading = scan != null && (live || Time.unscaledTime - scanStarted > 0.4f);
+            string text = loading ? (live ? "" : count + "  ·  ") + LoadingText() : total == 0 ? "No replays found" : count;
+            if (statsText.text != text) statsText.text = text;
         }
+
+        static string LoadingText() => scan == null || scan.Total == 0 ? "Loading replays…" : $"Loading replays… {scan.Done} / {scan.Total}";
 
         // ---- Dropdown Filter Popup ----
 
@@ -605,20 +612,21 @@ namespace OPTCGTrainer
 
         static void DrawMatchRows()
         {
+            drawnRows.Clear();
+            drawnRows.AddRange(filtered.Skip(page * PageSize).Take(PageSize));
             if (filtered.Count == 0)
             {
                 CoachLook.Box(bodyLayer, 156, 260, 1608, 160, CoachLook.Card, 6);
                 CoachLook.Frame(bodyLayer, 156, 260, 1608, 160, CoachLook.CardLine, 1);
-                string empty = allEntries.Count == 0
+                string empty = scan != null && live ? "Loading replays…"
+                    : allEntries.Count == 0
                     ? "No replays found yet. Play a match or paste a shared replay link above."
                     : "No replays match the active filter.";
                 CoachLook.Write(bodyLayer, 180, 322, 1560, 40, empty, 21, CoachLook.Soft, false, TextAlignmentOptions.Center);
                 return;
             }
 
-            int start = page * PageSize;
-            for (int row = 0; row < PageSize && start + row < filtered.Count; row++)
-                DrawRow(row, filtered[start + row]);
+            for (int row = 0; row < drawnRows.Count; row++) DrawRow(row, drawnRows[row]);
         }
 
         static void DrawRow(int row, ReplayEntry e)
@@ -760,20 +768,7 @@ namespace OPTCGTrainer
                 canPrev ? CoachLook.Text : CoachLook.Dim,
                 () => { if (page > 0) { page--; DrawBody(); } }, 18, true, canPrev);
 
-            string summary;
-            if (filtered.Count == 0)
-            {
-                summary = $"Page 1 of 1  ·  Showing 0 of {allEntries.Count}";
-            }
-            else
-            {
-                int start = page * PageSize + 1;
-                int end = Math.Min(filtered.Count, (page + 1) * PageSize);
-                summary = filtered.Count == allEntries.Count
-                    ? $"Page {page + 1} of {pages}  ·  Showing {start}-{end} of {filtered.Count}"
-                    : $"Page {page + 1} of {pages}  ·  Showing {start}-{end} of {filtered.Count} (from {allEntries.Count})";
-            }
-            CoachLook.Write(bodyLayer, 370, 858, 1180, 34, summary,
+            footerText = CoachLook.Write(bodyLayer, 370, 858, 1180, 34, FooterText(),
                 20, CoachLook.Soft, true, TextAlignmentOptions.Center);
 
             UiButton(bodyLayer, "NextPage", 1574, 852, 190, 46, "NEXT >",
@@ -781,6 +776,15 @@ namespace OPTCGTrainer
                 canNext ? CoachLook.Outline : CoachLook.CardLine,
                 canNext ? CoachLook.Text : CoachLook.Dim,
                 () => { if (page + 1 < PageCount()) { page++; DrawBody(); } }, 18, true, canNext);
+            drawnNext = canNext;
+        }
+
+        static string FooterText()
+        {
+            if (filtered.Count == 0) return $"Page 1 of 1  ·  Showing 0 of {allEntries.Count}";
+            int start = page * PageSize + 1, end = Math.Min(filtered.Count, (page + 1) * PageSize);
+            return $"Page {page + 1} of {PageCount()}  ·  Showing {start}-{end} of {filtered.Count}"
+                + (filtered.Count == allEntries.Count ? "" : $" (from {allEntries.Count})");
         }
 
         // ---- Row Actions ----
@@ -824,9 +828,9 @@ namespace OPTCGTrainer
                     Plugin.Log.LogWarning("Delete replay: " + file.FullName + ": " + ex.Message);
                 }
             }
-            ScanEntries();
+            if (failed == 0) allEntries.Remove(e); // subito; il resto lo dice la lettura nuova
+            StartScan();
             UpdateHeaderStats();
-            SyncFilterButton();
             DrawBody();
             SetStatus(failed == 0 ? "Replay deleted from this PC." :
                 $"Could not delete {failed} local log file(s). Refresh the library and retry.", failed != 0);
@@ -882,63 +886,27 @@ namespace OPTCGTrainer
             }
         }
 
-        // ---- Scanning & Caching ----
+        // ---- La lettura dei log (LogScan.cs, in un altro thread) ----
+        // Qui, nel thread di Unity, si completano le righe con quello che sa solo la mod: i nomi dei leader (database del sim), la
+        // partita registrata, i link pubblici. Con l'elenco ancora vuoto le righe arrivano man mano, dalla più nuova: si aggiungono in
+        // fondo e quelle già sullo schermo non si muovono. Se no restano quelle di prima e si cambiano tutte insieme alla fine.
 
-        static void ScanEntries()
+        static LogScan scan;
+        static bool live, scanAgain, drawnNext;
+        static float scanStarted, nextLiveDraw;
+        static int refreshToken = -1;        // l'opToken di quando si è premuto Refresh: alla fine lo si dice nella riga dello stato
+        static AccountFile sharedFor;        // di che account sono i «Shared» sullo schermo
+        static readonly List<ReplayEntry> incoming = new List<ReplayEntry>();
+        static readonly Dictionary<string, MatchFile> matchById = new Dictionary<string, MatchFile>(StringComparer.OrdinalIgnoreCase);
+        static readonly Dictionary<string, MatchFile> matchByLog = new Dictionary<string, MatchFile>(StringComparer.OrdinalIgnoreCase);
+
+        static void StartScan()
         {
-            allEntries.Clear();
-            distinctLeaders.Clear();
-
-            string sharedDir = Path.GetFullPath(Path.Combine(Application.persistentDataPath, "SharedReplays"));
-            string notesDir = Path.Combine(Application.persistentDataPath, "ReplayNotes");
-            var candidateDirs = new List<(string path, bool isShared)>
-            {
-                (SafeFullPath(Path.Combine(Application.dataPath, "..", "..", "partite")), false),
-                (SafeFullPath("partite"), false),
-                (SafeFullPath(Path.Combine(Application.dataPath, "..", "CombatLogs", "AutoSaved")), false),
-                (SafeFullPath(Path.Combine("CombatLogs", "AutoSaved")), false),
-                (SafeFullPath(Store.Logs), false),
-                (sharedDir, true)
-            };
-
-            var seenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var dedup = new Dictionary<string, (FileInfo file, bool partial, bool fromShared)>(StringComparer.OrdinalIgnoreCase);
-
-            var copies = new Dictionary<string, List<FileInfo>>(StringComparer.OrdinalIgnoreCase);
-            foreach (var (dirPath, isShared) in candidateDirs)
-            {
-                if (string.IsNullOrEmpty(dirPath) || !seenDirs.Add(dirPath)) continue;
-                try
-                {
-                    var dir = new DirectoryInfo(dirPath);
-                    if (!dir.Exists) continue;
-                    foreach (var f in dir.GetFiles("*.log"))
-                    {
-                        bool partial = f.Name.EndsWith(".partial.log", StringComparison.OrdinalIgnoreCase);
-                        // Imported logs can share a filename without being the same game.
-                        string key = GameLog.ParseName(f.Name, out var parsedId, out _) ? parsedId
-                            : f.Name + "|" + (Account.FileHash(f.FullName) ?? f.FullName);
-                        if (!copies.TryGetValue(key, out var files)) copies[key] = files = new List<FileInfo>();
-                        files.Add(f);
-                        if (dedup.TryGetValue(key, out var cur))
-                        {
-                            bool sharedFlag = cur.fromShared || isShared;
-                            bool preferNew = (cur.partial && !partial)
-                                || (cur.partial == partial && f.LastWriteTimeUtc > cur.file.LastWriteTimeUtc);
-                            dedup[key] = preferNew ? (f, partial, sharedFlag) : (cur.file, cur.partial, sharedFlag);
-                        }
-                        else
-                        {
-                            dedup[key] = (f, partial, isShared);
-                        }
-                    }
-                }
-                catch (Exception e) { Plugin.Log.LogWarning("ReplayLibrary scan error in " + dirPath + ": " + e.Message); }
-            }
-
-            // Build O(1) lookup for MatchFile records once per refresh
-            var matchById = new Dictionary<string, MatchFile>(StringComparer.OrdinalIgnoreCase);
-            var matchByLog = new Dictionary<string, MatchFile>(StringComparer.OrdinalIgnoreCase);
+            if (scan != null) { scanAgain = true; return; } // una lettura alla volta: finita questa se ne fa un'altra (i log già letti non costano)
+            scanAgain = false;
+            incoming.Clear();
+            matchById.Clear();
+            matchByLog.Clear();
             try
             {
                 foreach (var m in Store.AllMatches())
@@ -949,116 +917,148 @@ namespace OPTCGTrainer
             }
             catch (Exception e) { Plugin.Log.LogWarning("ReplayLibrary Store.AllMatches error: " + e.Message); }
 
-            using var sha = SHA256.Create();
-            var leaderCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-
-            foreach (var kv in dedup)
+            var dirs = new List<(string path, bool isShared)>
             {
-                var file = kv.Value.file;
-                try
-                {
-                    byte[] bytes = File.ReadAllBytes(file.FullName);
-                    string hash = BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "");
-                    string text = Encoding.UTF8.GetString(bytes);
-                    var lines = text.Replace("\r\n", "\n").Split('\n');
+                (SafeFullPath(Path.Combine(Application.dataPath, "..", "..", "partite")), false),
+                (SafeFullPath("partite"), false),
+                (SafeFullPath(Path.Combine(Application.dataPath, "..", "CombatLogs", "AutoSaved")), false),
+                (SafeFullPath(Path.Combine("CombatLogs", "AutoSaved")), false),
+                (SafeFullPath(Store.Logs), false),
+                (SafeFullPath(Path.Combine(Application.persistentDataPath, "SharedReplays")), true)
+            };
+            live = allEntries.Count == 0;
+            scanStarted = Time.unscaledTime;
+            nextLiveDraw = scanStarted + 0.3f;
+            scan = new LogScan(dirs, Path.Combine(Application.persistentDataPath, "ReplayNotes"), Path.Combine(Store.Root, "replay-index.json"));
+            scan.Start();
+        }
 
-                    var summary = GameLog.Summarize(file.Name, lines);
-                    var parsed = ReplayLog.Parse(text);
-
-                    bool hasId = GameLog.ParseName(file.Name, out var parsedId, out _);
-                    MatchFile match = null;
-                    if (hasId && !string.IsNullOrEmpty(parsedId)) matchById.TryGetValue(parsedId, out match);
-                    if (match == null) matchByLog.TryGetValue(file.Name, out match);
-
-                    string myLeader = !string.IsNullOrEmpty(summary.myLeader) ? summary.myLeader : parsed.Leaders[1];
-                    string oppLeader = !string.IsNullOrEmpty(summary.oppLeader) ? summary.oppLeader : parsed.Leaders[2];
-                    string myName = parsed.Names[1];
-                    string oppName = parsed.Names[2];
-                    bool isSolo = summary.noNames || (string.IsNullOrEmpty(myName) && string.IsNullOrEmpty(oppName));
-
-                    string result = summary.result;
-                    if (result != "w" && result != "l")
-                        result = parsed.Winner == 1 ? "w" : parsed.Winner == 2 ? "l" : "o";
-
-                    int turns = summary.turns;
-                    if (turns <= 0 && parsed.Beats.Count > 0) turns = parsed.Beats[parsed.Beats.Count - 1].turn;
-
-                    string kind = kv.Value.fromShared ? "WEB LINK"
-                        : match != null && !string.IsNullOrEmpty(match.matchKind) ? match.matchKind.ToUpperInvariant()
-                        : !string.IsNullOrEmpty(summary.kind) ? summary.kind.ToUpperInvariant()
-                        : summary.ladderMatch > 0 ? "LADDER"
-                        : isSolo ? "SOLO"
-                        : null;
-                    string format = match != null && !string.IsNullOrEmpty(match.matchFormat) ? match.matchFormat : summary.format;
-
-                    bool hasNotes = match != null && match.notes != null && match.notes.Count > 0;
-                    if (!hasNotes)
-                    {
-                        string notesFile = Path.Combine(notesDir, hash + ".json");
-                        if (File.Exists(notesFile))
-                        {
-                            try
-                            {
-                                string nt = File.ReadAllText(notesFile).Trim();
-                                hasNotes = nt.Length > 2 && nt != "{}";
-                            }
-                            catch (IOException) { }
-                        }
-                    }
-
-                    string siteId = match?.site == Account.Site ? match?.replayId : null;
-                    if (siteId == null && Account.HasSharedUrl(file.FullName, out var url)
-                        && url.StartsWith(Account.Site + "/", StringComparison.OrdinalIgnoreCase))
-                        Account.ParseReplayId(url, out siteId);
-
-                    var entryItem = new ReplayEntry
-                    {
-                        localCopies = copies[kv.Key],
-                        path = file.FullName,
-                        fileName = file.Name,
-                        id = parsedId,
-                        sha256 = hash,
-                        date = GameDate(file),
-                        hasTime = hasId,
-                        fromSharedDir = kv.Value.fromShared,
-                        isSolo = isSolo,
-                        hasNotes = hasNotes,
-                        siteReplayId = siteId,
-                        isShared = kv.Value.fromShared,
-                        result = result,
-                        turns = turns,
-                        first = summary.first,
-                        myLeader = myLeader,
-                        oppLeader = oppLeader,
-                        myLeaderDisplay = string.IsNullOrEmpty(myLeader) ? (summary.myLeaderName ?? "Unknown") : CoachUi.LeaderName(myLeader, summary.myLeaderName),
-                        oppLeaderDisplay = string.IsNullOrEmpty(oppLeader) ? (summary.oppLeaderName ?? "Unknown") : CoachUi.LeaderName(oppLeader, summary.oppLeaderName),
-                        myName = myName,
-                        oppName = oppName,
-                        kind = kind,
-                        format = format
-                    };
-                    allEntries.Add(entryItem);
-
-                    if (!string.IsNullOrEmpty(myLeader))
-                        leaderCounts[myLeader] = leaderCounts.TryGetValue(myLeader, out var c) ? c + 1 : 1;
-                }
-                catch (Exception e) { Plugin.Log.LogWarning("ReplayLibrary skip " + file.Name + ": " + e.Message); }
+        /// A ogni fotogramma, anche con l'elenco chiuso: le righe già lette, pochi millisecondi per volta.
+        static void TickScan()
+        {
+            if (scan == null) return;
+            var clock = Stopwatch.StartNew();
+            while (clock.ElapsedMilliseconds < 4 && scan.TryTake(out var row))
+            {
+                try { (live ? allEntries : incoming).Add(Complete(row)); }
+                catch (Exception e) { Plugin.Log.LogWarning("ReplayLibrary skip " + row.file.Name + ": " + e.Message); }
             }
+            if (scan.Finished) { EndScan(); return; }
+            if (!Visible || Time.unscaledTime < nextLiveDraw) return;
+            nextLiveDraw = Time.unscaledTime + 0.3f;
+            if (live) { CountLeaders(); DrawChanges(); }
+            UpdateHeaderStats();
+        }
 
-            allEntries.Sort((a, b) =>
+        static void EndScan()
+        {
+            while (scan.TryTakeProblem(out var problem)) Plugin.Log.LogWarning("ReplayLibrary: " + problem);
+            bool stopped = scan.Stopped, wasLive = live;
+            scan = null;
+            live = false;
+            if (stopped || (scanAgain && !wasLive)) // righe a metà, o già vecchie (una partita appena cancellata): non si mostrano
             {
-                int cmp = b.date.CompareTo(a.date);
-                return cmp != 0 ? cmp : string.Compare(a.fileName, b.fileName, StringComparison.OrdinalIgnoreCase);
-            });
-
-            RefreshSharedStatus();
-
-            distinctLeaders.AddRange(leaderCounts.OrderByDescending(k => k.Value)
-                .ThenBy(k => CoachUi.LeaderName(k.Key, null), StringComparer.OrdinalIgnoreCase)
-                .Select(k => k.Key));
-
+                incoming.Clear();
+                if (stopped && wasLive) allEntries.Clear();
+                if (Visible) StartScan();
+                return;
+            }
+            // niente di nuovo: restano le righe che ci sono, e lo schermo non si tocca
+            if (!wasLive && !Same(allEntries, incoming))
+            {
+                // i «Shared» di prima restano finché il sito non risponde (RefreshSharedStatus), se l'account è lo stesso
+                var shared = new HashSet<string>(allEntries.Where(e => e.isShared).Select(e => e.path), StringComparer.OrdinalIgnoreCase);
+                if (Account.Linked && sharedFor == Account.Current)
+                    foreach (var e in incoming) e.isShared |= shared.Contains(e.path);
+                allEntries.Clear();
+                allEntries.AddRange(incoming);
+            }
+            incoming.Clear();
+            CountLeaders();
             if (leaderFilter != null && !distinctLeaders.Any(l => string.Equals(l, leaderFilter, StringComparison.OrdinalIgnoreCase)))
                 leaderFilter = null;
+            if (!Visible) return;
+            UpdateHeaderStats();
+            SyncFilterButton();
+            DrawChanges();
+            RefreshSharedStatus();
+            if (scanAgain) { StartScan(); return; }
+            if (refreshToken == opToken)
+                SetStatus("Library refreshed (" + allEntries.Count + (allEntries.Count == 1 ? " match)." : " matches)."), false);
+            refreshToken = -1;
+        }
+
+        static ReplayEntry Complete(LogRow row)
+        {
+            var f = row.facts;
+            MatchFile match = null;
+            if (!string.IsNullOrEmpty(row.id)) matchById.TryGetValue(row.id, out match);
+            if (match == null) matchByLog.TryGetValue(row.file.Name, out match);
+
+            string siteId = match?.site == Account.Site ? match?.replayId : null;
+            if (siteId == null && Account.SharedUrl(f.hash) is string url && url.StartsWith(Account.Site + "/", StringComparison.OrdinalIgnoreCase))
+                Account.ParseReplayId(url, out siteId);
+
+            return new ReplayEntry
+            {
+                localCopies = row.copies,
+                path = row.file.FullName,
+                fileName = row.file.Name,
+                id = row.id,
+                sha256 = f.hash,
+                date = row.date,
+                hasTime = row.id != null,
+                fromSharedDir = row.fromShared,
+                isSolo = f.solo,
+                hasNotes = row.hasNotes || (match?.notes != null && match.notes.Count > 0),
+                siteReplayId = siteId,
+                isShared = row.fromShared,
+                result = f.result,
+                turns = f.turns,
+                first = f.first,
+                myLeader = f.myLeader,
+                oppLeader = f.oppLeader,
+                myLeaderDisplay = string.IsNullOrEmpty(f.myLeader) ? (f.myLeaderName ?? "Unknown") : CoachUi.LeaderName(f.myLeader, f.myLeaderName),
+                oppLeaderDisplay = string.IsNullOrEmpty(f.oppLeader) ? (f.oppLeaderName ?? "Unknown") : CoachUi.LeaderName(f.oppLeader, f.oppLeaderName),
+                myName = f.myName,
+                oppName = f.oppName,
+                kind = row.fromShared ? "WEB LINK"
+                    : !string.IsNullOrEmpty(match?.matchKind) ? match.matchKind.ToUpperInvariant()
+                    : f.kind?.ToUpperInvariant(),
+                format = !string.IsNullOrEmpty(match?.matchFormat) ? match.matchFormat : f.format
+            };
+        }
+
+        static bool Same(List<ReplayEntry> a, List<ReplayEntry> b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                ReplayEntry x = a[i], y = b[i];
+                if (x.path != y.path || x.sha256 != y.sha256 || x.hasNotes != y.hasNotes || x.siteReplayId != y.siteReplayId || x.kind != y.kind
+                    || x.format != y.format || x.fromSharedDir != y.fromSharedDir || x.myLeaderDisplay != y.myLeaderDisplay
+                    || x.oppLeaderDisplay != y.oppLeaderDisplay || x.localCopies.Count != y.localCopies.Count) return false;
+                for (int k = 0; k < x.localCopies.Count; k++) // Delete controlla dimensione e data di ogni copia
+                    if (x.localCopies[k].FullName != y.localCopies[k].FullName || x.localCopies[k].Length != y.localCopies[k].Length
+                        || x.localCopies[k].LastWriteTimeUtc != y.localCopies[k].LastWriteTimeUtc) return false;
+            }
+            return true;
+        }
+
+        static void CountLeaders()
+        {
+            distinctLeaders.Clear();
+            distinctLeaders.AddRange(allEntries.Where(e => !string.IsNullOrEmpty(e.myLeader)).GroupBy(e => e.myLeader, StringComparer.OrdinalIgnoreCase)
+                .OrderByDescending(g => g.Count()).ThenBy(g => CoachUi.LeaderName(g.Key, null), StringComparer.OrdinalIgnoreCase).Select(g => g.Key));
+        }
+
+        /// Ridisegna le righe solo se sullo schermo cambia qualcosa: un clic che comincia su un pulsante non deve restare senza pulsante.
+        static void DrawChanges()
+        {
+            ApplyFilters();
+            if (bodyLayer == null || drawnNext != page + 1 < PageCount() || drawnRows.Count == 0
+                || !drawnRows.SequenceEqual(filtered.Skip(page * PageSize).Take(PageSize))) DrawBody();
+            else if (footerText != null) footerText.text = FooterText();
         }
 
         static void RefreshSharedStatus()
@@ -1073,6 +1073,7 @@ namespace OPTCGTrainer
                     SetStatus("Could not check public links. Use Refresh to try again.", true);
                     return;
                 }
+                sharedFor = Account.Current;
                 foreach (var e in allEntries)
                     e.isShared = e.fromSharedDir || ids.Contains(e.siteReplayId) || hashes.Contains(e.sha256);
                 DrawBody();
@@ -1102,15 +1103,6 @@ namespace OPTCGTrainer
         {
             try { return string.IsNullOrEmpty(p) ? null : Path.GetFullPath(p); }
             catch (Exception) { return null; }
-        }
-
-        static DateTime GameDate(FileInfo file)
-        {
-            string name = Path.GetFileNameWithoutExtension(file.Name);
-            if (GameLog.ParseName(file.Name, out _, out var started)) return started.ToLocalTime();
-            if (name.Length >= 10 && DateTime.TryParseExact(name.Substring(name.Length - 10), "yyyy-MM-dd",
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return date;
-            return file.LastWriteTime;
         }
 
         // ---- Formatting & UI helpers ----

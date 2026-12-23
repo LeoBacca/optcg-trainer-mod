@@ -82,6 +82,15 @@ namespace OPTCGTrainer
             return log;
         }
 
+        /// Solo nomi, leader e vincitore: per l'elenco dei replay, che di ogni log non deve rifare tutte le battute.
+        public static ReplayLog Header(IEnumerable<string> lines)
+        {
+            var log = new ReplayLog();
+            foreach (var line in lines)
+                if (line.StartsWith("RZ1|PLY|", StringComparison.Ordinal) || line.StartsWith("RZ1|END|", StringComparison.Ordinal)) ParseLine(line, log);
+            return log;
+        }
+
         static int N(string s) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
 
         static string B64(string s)

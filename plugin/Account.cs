@@ -111,7 +111,7 @@ namespace OPTCGTrainer
         static Dictionary<string, string> SharedCache() =>
             sharedCache ??= Store.Load<Dictionary<string, string>>(SharedLinksPath) ?? new Dictionary<string, string>();
 
-        internal static string FileHash(string path)
+        static string FileHash(string path)
         {
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
             try
@@ -131,12 +131,9 @@ namespace OPTCGTrainer
             catch { return null; }
         }
 
-        internal static bool HasSharedUrl(string path, out string url)
-        {
-            url = null;
-            var hash = FileHash(path);
-            return hash != null && SharedCache().TryGetValue(hash, out url) && !string.IsNullOrEmpty(url);
-        }
+        /// Il link pubblico già fatto per il log con questa impronta (SHA-256), o null.
+        internal static string SharedUrl(string hash) =>
+            SharedCache().TryGetValue(hash.ToLowerInvariant(), out var url) && !string.IsNullOrEmpty(url) ? url : null;
 
         internal static void RememberShared(string path, string url)
         {
