@@ -67,6 +67,9 @@ namespace OPTCGTrainer
         {
             double ms = Now - from;
             if (!inPiece) ofMod += ms; // se no è già nel tempo del pezzo
+#if DEVTOOLS
+            if (!hookMax.TryGetValue(name, out var max) || ms > max) hookMax[name] = ms;
+#endif
             if (ms > SlowPiece) Line($"lento: «{name}» ha tenuto fermo il sim per {Ms(ms)}");
         }
 
@@ -97,6 +100,7 @@ namespace OPTCGTrainer
         static bool Focused => fakeFocus || Application.isFocused;
         static readonly double[] pieceMax = new double[32], pieceSum = new double[32];
         static readonly string[] pieceName = new string[32];
+        static readonly System.Collections.Generic.Dictionary<string, double> hookMax = new System.Collections.Generic.Dictionary<string, double>();
         static double gapMax, modSum;
         static int frames, hitchCount;
         static readonly System.Text.StringBuilder hitches = new System.Text.StringBuilder();
@@ -149,6 +153,8 @@ namespace OPTCGTrainer
             sb.AppendLine($"fotogrammi {frames}, mod in media {(frames > 0 ? modSum / frames : 0):0.000} ms a fotogramma, fotogramma più lungo {gapMax:0} ms, scatti {hitchCount}");
             for (int i = 0; i < pieceName.Length && pieceName[i] != null; i++)
                 sb.AppendLine($"  {pieceName[i]}: max {pieceMax[i]:0.0} ms, media {(frames > 0 ? pieceSum[i] / frames : 0):0.000} ms");
+            foreach (var h in hookMax) sb.AppendLine($"  (aggancio) {h.Key}: max {h.Value:0.0} ms");
+            hookMax.Clear();
             sb.Append(hitches);
             Array.Clear(pieceMax, 0, pieceMax.Length); Array.Clear(pieceSum, 0, pieceSum.Length);
             gapMax = 0; modSum = 0; frames = 0; hitchCount = 0; hitches.Length = 0;
