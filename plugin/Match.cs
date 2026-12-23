@@ -220,8 +220,10 @@ namespace OPTCGTrainer
             if (m == null || m.Finished || (m.maxTurn < 1 && m.notes.Count == 0)) return; // non era cominciata: ci pensa Abandon
             if (goneTried == m.id) return; // un tentativo solo per partita: se la copia del log non riesce, ci pensa Abandon uscendo
             goneTried = m.id;
+            double from = FrameWatch.Now;
             try { journal.Checkpoint(); } catch (Exception) { /* già chiuso: il file sul disco è quello che c'è */ }
             Register(game, journal, "senza fine (avversario uscito o connessione saltata)");
+            FrameWatch.Hook("avversario uscito", from);
         }
 
         static void Register(GameplayLogicScript game, ReplayEvidenceJournal journal, string how)
@@ -293,8 +295,10 @@ namespace OPTCGTrainer
     {
         static void Postfix(GameplayLogicScript __instance)
         {
+            double from = FrameWatch.Now;
             try { Match.AfterSave(__instance); }
             catch (Exception e) { Plugin.Log.LogWarning("fine partita: " + e.Message); }
+            FrameWatch.Hook("fine partita", from);
         }
     }
 
@@ -304,6 +308,7 @@ namespace OPTCGTrainer
     {
         static void Prefix(GameplayLogicScript __instance)
         {
+            double from = FrameWatch.Now;
             try
             {
                 if (ReplayRoom.Active) return; // la Replay Room smonta il suo tavolo: non c'era nessuna partita
@@ -311,6 +316,7 @@ namespace OPTCGTrainer
                 Match.OnReset();
             }
             catch (Exception e) { Plugin.Log.LogWarning("partita nuova: " + e.Message); }
+            finally { FrameWatch.Hook("partita lasciata", from); }
         }
     }
 

@@ -1,6 +1,6 @@
 // Quando il sim resta fermo, una riga in LogOutput.log dice per quanto e, se è colpa della mod, quale pezzo: chi segnala un blocco ci
 // manda quel file. Due casi:
-//   un pezzo della mod (Plugin.Ticks) dura più di un quarto di secondo
+//   un pezzo della mod (Plugin.Ticks), o un suo aggancio che scrive file (fine partita), dura più di un quarto di secondo
 //   tra due fotogrammi passano più di 2 secondi con la finestra in primo piano, anche se la mod non c'entra
 // Non contano i fermi normali: senza il primo piano Unity si mette in pausa, il caricamento di una scena, la finestra spostata col mouse.
 using System;
@@ -18,6 +18,7 @@ namespace OPTCGTrainer
         static readonly Stopwatch clock = Stopwatch.StartNew();
         static double last = -1, ofMod; // l'inizio del fotogramma di prima, e quanto ci ha messo la mod
         static int lines, sceneFrame;
+        static bool inPiece; // sta girando un pezzo di Plugin.Ticks
         static bool away; // il primo piano è andato o tornato dopo l'ultimo fotogramma
         static Vector2Int window;
 
@@ -47,14 +48,26 @@ namespace OPTCGTrainer
             away = true;
         }
 
+        /// L'inizio di un pezzo della mod; alla fine Piece.
+        internal static double Start() { inPiece = true; return Now; }
+
         /// Quanto è durato un pezzo della mod in questo fotogramma.
         internal static void Piece(int i, string name, double ms)
         {
+            inPiece = false;
             ofMod += ms;
             if (ms > SlowPiece) Line($"lento: «{name}» ha tenuto fermo il sim per {Ms(ms)}");
 #if DEVTOOLS
             PerfPiece(i, name, ms);
 #endif
+        }
+
+        /// Un lavoro della mod dentro una funzione del sim (gli agganci in fondo a Match.cs) o in una coroutine, cominciato a from (Now).
+        internal static void Hook(string name, double from)
+        {
+            double ms = Now - from;
+            if (!inPiece) ofMod += ms; // se no è già nel tempo del pezzo
+            if (ms > SlowPiece) Line($"lento: «{name}» ha tenuto fermo il sim per {Ms(ms)}");
         }
 
         static void Gap(double ms, bool leaving = false)
@@ -66,7 +79,7 @@ namespace OPTCGTrainer
             var before = window;
             window = Screen.mainWindowPosition;
             if (away || !(leaving || Focused) || Time.frameCount - sceneFrame <= 3 || window != before) return;
-            Line($"il sim è rimasto fermo per {Ms(ms)}, di cui {Ms(ofMod)} della mod (scena {SceneManager.GetActiveScene().name}{(GameUi.InGame ? ", in partita" : "")}{(ms > Asleep ? "; forse il PC era in sospensione" : "")})");
+            Line($"il sim è rimasto fermo per {Ms(ms)}, di cui {Ms(ofMod)} dei pezzi misurati della mod (scena {SceneManager.GetActiveScene().name}{(GameUi.InGame ? ", in partita" : "")}{(ms > Asleep ? "; forse il PC era in sospensione" : "")})");
         }
 
         static void Line(string text)

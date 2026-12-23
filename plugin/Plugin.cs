@@ -255,7 +255,7 @@ namespace OPTCGTrainer
             FrameWatch.Frame();
             for (int i = 0; i < Ticks.Length; i++)
             {
-                double from = FrameWatch.Now;
+                double from = FrameWatch.Start();
                 try
                 {
                     var (_, tick, off) = Ticks[i];

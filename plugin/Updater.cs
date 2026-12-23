@@ -139,7 +139,9 @@ namespace OPTCGTrainer
             if (web.result != UnityWebRequest.Result.Success) { Fail("download: " + web.error); yield break; }
             try
             {
+                double from = FrameWatch.Now;
                 Replace(web.downloadHandler.data);
+                FrameWatch.Hook("aggiornamento", from);
                 state = State.Ready;
                 Plugin.Log.LogInfo($"aggiornamenti: installata la {newVersion}, parte al prossimo avvio");
             }
