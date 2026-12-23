@@ -6,6 +6,8 @@
 //   buttons               i pulsanti visibili: scritta, posizione sullo schermo, nome dell'oggetto
 //   click <scritta>       preme il pulsante con quella scritta (uguale, se no che la contiene)
 //   fields                i GameObject pubblici di GameplayLogicScript: acceso o spento, dove stanno sullo schermo
+//   show|hide <campo>     accende o spegne un GameObject di GameplayLogicScript, es. "show go_ChatBox" (in Solo v Self la chat è spenta)
+//   ours                  gli oggetti della mod accesi adesso
 //   call <metodo>         chiama un metodo senza argomenti di GameplayLogicScript (es. Concede)
 //   press <oggetto>       preme il pulsante sull'oggetto con quel nome (o un suo figlio)
 //   type <testo>          scrive nel campo di testo selezionato (come se l'avessi scritto tu)
@@ -63,6 +65,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using BepInEx;
+using HarmonyLib;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -145,6 +148,15 @@ namespace OPTCGTrainer
                 case "buttons": return Buttons();
                 case "click": return Click(arg);
                 case "fields": return Fields();
+                case "show":
+                case "hide":
+                    var shown = AccessTools.Field(typeof(GameplayLogicScript), arg)?.GetValue(UnityEngine.Object.FindAnyObjectByType<GameplayLogicScript>()) as GameObject;
+                    if (shown == null) return "non c'è: " + arg;
+                    shown.SetActive(cmd == "show");
+                    return arg + " " + Where(shown);
+                case "ours":
+                    return string.Join("\n", UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None)
+                        .Where(t => t.name.StartsWith("OPTCGTrainer") || t.name.StartsWith("ReplayLibrary") || t.name == "BoardStroke").Select(t => PathOf(t) + " " + Where(t.gameObject)).DefaultIfEmpty("niente di nostro"));
                 case "call": return Call(arg);
                 case "press": return Press(arg);
                 case "type": return TypeText(arg, false);

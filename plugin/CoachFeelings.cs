@@ -49,42 +49,44 @@ namespace OPTCGTrainer
             image.raycastTarget = false;
         }
 
-        internal static void Picker(RectTransform parent, MatchFile match, float y, Action editNote, Action dismiss)
+        internal const float PickerH = 164;
+
+        /// Largo 560 e alto PickerH, in pixel del disegno: basso, perché sta tra la chat e la mano (GameUi.PlaceJournal).
+        internal static void Picker(RectTransform parent, MatchFile match, Action editNote, Action dismiss)
         {
-            CoachLook.Caps(parent, 12, y, 360, "How did this game feel?", 16);
-            CoachLook.Write(parent, 458, y, 90, 24, "Done", 17, CoachLook.Soft, true, TextAlignmentOptions.Right);
-            CoachLook.Hot(parent, 450, y - 2, 100, 30, dismiss);
+            CoachLook.Caps(parent, 12, 8, 320, "How did this game feel?", 15);
+            CoachLook.Write(parent, 370, 6, 100, 24, string.IsNullOrEmpty(match.coachNote) ? "+ Note" : "Edit note", 17, CoachLook.Soft, true, TextAlignmentOptions.Center);
+            CoachLook.Hot(parent, 370, 2, 100, 30, editNote);
+            CoachLook.Write(parent, 478, 6, 70, 24, "Done", 17, CoachLook.Soft, true, TextAlignmentOptions.Right);
+            CoachLook.Hot(parent, 474, 2, 82, 30, dismiss);
             for (int i = 0; i < Keys.Length; i++)
             {
                 string key = Keys[i];
                 float x = 12 + i * 108;
-                CoachLook.Box(parent, x, y + 30, 102, 62, match.coachMood == key ? CoachLook.Outline : CoachLook.Plan, 5);
-                Icon(parent, i, x + 34, y + 32, 34);
-                CoachLook.Write(parent, x, y + 68, 102, 22, Labels[i], 16, Color.white, false, TextAlignmentOptions.Center);
-                CoachLook.Hot(parent, x, y + 30, 102, 62, () =>
+                CoachLook.Box(parent, x, 34, 102, 54, match.coachMood == key ? CoachLook.Outline : CoachLook.Plan, 5);
+                Icon(parent, i, x + 37, 36, 28);
+                CoachLook.Write(parent, x, 65, 102, 22, Labels[i], 16, Color.white, false, TextAlignmentOptions.Center);
+                CoachLook.Hot(parent, x, 34, 102, 54, () =>
                 {
                     match.coachMood = match.coachMood == key ? null : key;
                     Save(match);
                 });
             }
-            CoachLook.Caps(parent, 12, y + 100, 360, "Opponent level", 15);
+            CoachLook.Caps(parent, 12, 94, 360, "Opponent level", 14);
             for (int i = 0; i < SkillKeys.Length; i++)
             {
                 string key = SkillKeys[i];
                 float x = 12 + i * 108;
                 bool picked = match.coachOppSkill == key;
-                CoachLook.Box(parent, x, y + 124, 102, 42, picked ? CoachLook.Outline : CoachLook.Plan, 5);
-                CoachLook.Box(parent, x + 8, y + 129, 86, 4, SkillColors[i], 2);
-                CoachLook.Write(parent, x, y + 137, 102, 24, SkillLabels[i], 16, picked ? Color.white : CoachLook.Soft, picked, TextAlignmentOptions.Center);
-                CoachLook.Hot(parent, x, y + 124, 102, 42, () =>
+                CoachLook.Box(parent, x, 116, 102, 38, picked ? CoachLook.Outline : CoachLook.Plan, 5);
+                CoachLook.Box(parent, x + 8, 120, 86, 4, SkillColors[i], 2);
+                CoachLook.Write(parent, x, 127, 102, 24, SkillLabels[i], 16, picked ? Color.white : CoachLook.Soft, picked, TextAlignmentOptions.Center);
+                CoachLook.Hot(parent, x, 116, 102, 38, () =>
                 {
                     match.coachOppSkill = match.coachOppSkill == key ? null : key;
                     Save(match);
                 });
             }
-            string label = string.IsNullOrEmpty(match.coachNote) ? "+ Personal note" : "Edit personal note";
-            CoachLook.Write(parent, 12, y + 174, 536, 30, label, 17, CoachLook.Soft, false, TextAlignmentOptions.Center);
-            CoachLook.Hot(parent, 12, y + 171, 536, 34, editNote);
         }
 
         internal static void Save(MatchFile match)

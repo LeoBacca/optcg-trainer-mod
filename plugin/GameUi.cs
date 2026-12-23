@@ -3,7 +3,7 @@
 //  - il pannello per scrivere una nota, sopra il log (la nota si ancora al momento in cui l'hai aperto);
 //  - Focus mode: nasconde tutto tranne il tavolo, le scelte, Back to Main, Concede e i popup dell'avversario;
 //  - a fine partita, sotto YOU WIN / YOU LOSE, il pulsante grande per aprire la partita su OPTCG Trainer, e sotto
-//    (con l'Event Coach acceso) la riga "Event Coach: 3/6 today" o perché la partita non conta.
+//    (con l'Event Coach acceso) la riga "Event Coach: 3/6 today" o perché la partita non conta; sotto la chat, l'umore.
 // I pulsanti sono copie di quelli di Batsu (Look.CloneButton). Le cose si nascondono con una CanvasGroup
 // (trasparenti e non cliccabili), mai spegnendole: il codice del sim le trova e le usa come sempre.
 using System;
@@ -234,8 +234,7 @@ namespace OPTCGTrainer
             feelingBox = (RectTransform)new GameObject("OPTCGTrainerJournal", typeof(RectTransform), typeof(Image)).transform;
             feelingBox.SetParent(box, false);
             Frame(feelingBox.gameObject, frameTemplate);
-            feelingPane = CoachLook.At(feelingBox, "Journal choices", 0, 0, StripW, 218);
-            feelingPane.localScale = new Vector3(k, k, 1);
+            feelingPane = CoachLook.At(feelingBox, "Journal choices", 0, 0, StripW, CoachFeelings.PickerH); // la misura e il posto: PlaceJournal
             feelingBox.gameObject.SetActive(false);
             coachStrip.SetActive(false);
             endBox.SetActive(false);
@@ -552,26 +551,17 @@ namespace OPTCGTrainer
             string lit = g == null ? "" : g.excluded ? "x" : g.result;
             // con la partita nel segno: una partita nuova con la stessa striscia rifà i tasti (se no i clic andrebbero a quella di prima)
             bool journal = line != null && dismissedJournal != m.id;
+            if (line != null) PlaceJournal(journal);
             string sign = line == null ? null : m.id + "|" + line + "|" + buttons + "|" + lit + "|" + journal + "|" + m.coachMood + "|" + m.coachOppSkill + "|" + !string.IsNullOrEmpty(m.coachNote) + "|" + Screen.width + "x" + Screen.height;
             if (sign == coachDrawn) return;
             coachDrawn = sign;
             coachStrip.SetActive(line != null);
-            feelingBox.gameObject.SetActive(line != null);
+            feelingBox.gameObject.SetActive(line != null && !journalBroken);
             if (line == null) return;
             var strip = (RectTransform)coachStrip.transform;
             var box = (RectTransform)endBox.transform;
             float scaleY = coachPane.localScale.y / box.sizeDelta.y;
             Look.Place(strip, 0.07f, 0.98f, 0.86f, (buttons ? StripH : StripLine) * scaleY);
-            // The simulator reserves the right column for Watch/Rematch and other end-game actions.
-            var canvas = box.GetComponentInParent<Canvas>().rootCanvas;
-            var root = (RectTransform)canvas.transform;
-            var corners = new Vector3[4];
-            box.GetWorldCorners(corners);
-            float left = root.InverseTransformPoint(corners[0]).x - root.rect.xMin;
-            float width = root.InverseTransformPoint(corners[2]).x - root.InverseTransformPoint(corners[0]).x;
-            bool beside = left >= width * .91f;
-            float height = (journal ? 218 : 48) * scaleY;
-            Look.Place(feelingBox, beside ? -.90f : .07f, beside ? .05f : -height - .40f, .86f, height);
             foreach (Transform child in coachPane) UnityEngine.Object.Destroy(child.gameObject);
             foreach (Transform child in feelingPane) UnityEngine.Object.Destroy(child.gameObject);
             var text = CoachLook.Write(coachPane, 12, 6, StripW - 24, 30, line, 19, Color.white, false, TextAlignmentOptions.Center);
@@ -579,11 +569,11 @@ namespace OPTCGTrainer
             text.fontSizeMin = 12;
             text.fontSizeMax = 19;
             if (journal)
-                CoachFeelings.Picker(feelingPane, m, 8, () => OpenJournalNote(m), () => dismissedJournal = m.id);
+                CoachFeelings.Picker(feelingPane, m, () => OpenJournalNote(m), () => dismissedJournal = m.id);
             else
             {
-                CoachLook.Write(feelingPane, 12, 8, StripW - 24, 30, "Game journal", 17, CoachLook.Soft, true, TextAlignmentOptions.Center);
-                CoachLook.Hot(feelingPane, 12, 8, StripW - 24, 30, () => dismissedJournal = null);
+                CoachLook.Write(feelingPane, 12, 6, StripW - 24, 26, "Game journal", 17, CoachLook.Soft, true, TextAlignmentOptions.Center);
+                CoachLook.Hot(feelingPane, 0, 0, StripW, JournalClosedH, () => dismissedJournal = null);
             }
             if (!buttons) return;
             void Pill(float x, float w, string label, string result, Color on)
@@ -596,6 +586,58 @@ namespace OPTCGTrainer
             Pill(80, 112, "WON", "w", CoachLook.Win);
             Pill(200, 112, "LOST", "l", CoachLook.Loss);
             Pill(320, 160, "DON'T COUNT", "x", CoachLook.Gold);
+        }
+
+        const float JournalClosedH = 36;
+        static bool journalBroken; // le cose di Batsu da cui si misura il posto non ci sono più (versione nuova del sim): niente umore
+
+        // Il riquadro dell'umore va sotto la riga della chat, largo come lei, sopra la mano: a fine partita si scrive «gg», e la chat e il
+        // log non si coprono mai. Si misura da dove stanno davvero a ogni fotogramma (la finestra cambia, Batsu sposta le cose).
+        static void PlaceJournal(bool open)
+        {
+            if (journalBroken) return;
+            try { UnderChat(open ? CoachFeelings.PickerH : JournalClosedH); }
+            catch (Exception e)
+            {
+                journalBroken = true;
+                feelingBox.gameObject.SetActive(false);
+                Plugin.Log.LogWarning("riquadro dell'umore: posto non trovato (" + e.Message + ")");
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void UnderChat(float height)
+        {
+            const float gap = 5, readable = 9; // unità del canvas; pixel sullo schermo delle scritte più piccole (14 nel disegno)
+            var box = (RectTransform)endBox.transform;
+            Rect chat = Look.In(box, game.go_ChatBox), mute = Look.In(box, game.go_ChatMute), send = Look.In(box, game.go_ChatButton);
+            float left = Mathf.Min(chat.xMin, mute.xMin, send.xMin), width = Mathf.Max(chat.xMax, mute.xMax, send.xMax) - left;
+            float top = Mathf.Min(chat.yMin, mute.yMin, send.yMin, Look.In(box, game.go_LogView).yMin) - gap;
+
+            // se fino alla mano non ci sta si rimpicciolisce, ma deve restare leggibile: piuttosto copre un po' la mano
+            float scale = width / StripW;
+            float smallest = readable / (14 * box.GetComponentInParent<Canvas>().rootCanvas.scaleFactor);
+            float room = top - gap - HandTop(box);
+            if (height * scale > room) scale = Mathf.Min(scale, Mathf.Max(room / height, smallest));
+
+            var size = new Vector2(StripW, height) * scale;
+            var at = new Vector2(left + (width - size.x) / 2, top) - box.rect.center;
+            if (feelingBox.sizeDelta == size && (feelingBox.anchoredPosition - at).sqrMagnitude < 0.01f) return;
+            feelingBox.anchorMin = feelingBox.anchorMax = new Vector2(0.5f, 0.5f);
+            feelingBox.pivot = new Vector2(0, 1);
+            feelingBox.anchoredPosition = at;
+            feelingBox.sizeDelta = size;
+            feelingPane.localScale = new Vector3(scale, scale, 1);
+        }
+
+        // il bordo alto della mia mano, nelle misure del riquadro: dove la mette il sim (le carte intanto possono muoversi)
+        static float HandTop(RectTransform box)
+        {
+            var hand = game.Lps_Players != null && game.Lps_Players.Count > 0 ? game.Lps_Players[0].Lgo_MyHand : null;
+            var card = hand != null && hand.Count > 0 && hand[0] != null ? hand[0].transform as RectTransform : null;
+            if (card == null) return float.MinValue;
+            float y = game.sc_Locations.playerLocations[game.bFlipField ? 2 : 0].hand.y + card.rect.height * card.localScale.y / 2;
+            return box.InverseTransformPoint(card.parent.TransformPoint(new Vector3(0, y))).y;
         }
 
         // l'avversario è uscito o la connessione è saltata. Il campo di Batsu si legge in un metodo a parte: se una versione
@@ -663,10 +705,11 @@ namespace OPTCGTrainer
         internal static bool Over(Vector2 p)
         {
             if (noteButton == null) return false;
-            // gira a ogni fotogramma: solo i quattro riquadri, che contengono già tutto il resto (il logo sta dentro endBox)
+            // gira a ogni fotogramma: solo i riquadri, che contengono già tutto il resto (il logo sta dentro endBox)
             return Look.Contains(noteButton.transform as RectTransform, p) || Look.Contains(focusButton.transform as RectTransform, p)
                 || (endBox != null && Look.Contains(endBox.transform as RectTransform, p)) || (panel != null && Look.Contains(panel.transform as RectTransform, p))
                 || (coachStrip != null && coachStrip.activeInHierarchy && Look.Contains(coachStrip.transform as RectTransform, p))
+                || (feelingBox != null && Look.Contains(feelingBox, p))
                 || (ShareShot.Button != null && Look.Contains(ShareShot.Button.transform as RectTransform, p));
         }
 
