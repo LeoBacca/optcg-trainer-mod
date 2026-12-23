@@ -74,8 +74,19 @@ namespace OPTCGTrainer
             text.text = label;
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.fontStyle |= FontStyles.Bold;
-            text.fontMaterial.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
+            WhiteFace(text);
             text.color = Color.white;
+        }
+
+        /// La faccia bianca, su un materiale solo di questa scritta. TextMeshPro lo crea ma non lo distrugge (ogni replay aperto ne
+        /// lasciava una trentina in memoria): se ne va con la scritta.
+        internal static void WhiteFace(TMP_Text text)
+        {
+            var before = text.fontSharedMaterial;
+            var own = text.fontMaterial;
+            // lo stesso di prima: era già un materiale a parte, e può essere anche di una scritta di Batsu da cui è copiata questa
+            if (own != before) text.gameObject.AddComponent<OwnMaterial>().material = own;
+            own.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
         }
 
         internal static void SetLabel(GameObject button, string label)
@@ -127,7 +138,7 @@ namespace OPTCGTrainer
             var text = go.AddComponent<TextMeshProUGUI>();
             if (fontFrom != null) text.font = fontFrom.font;
             // il materiale del font di Batsu ha la faccia scura: su uno tutto nostro la mettiamo bianca, e il colore decide
-            text.fontMaterial.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
+            WhiteFace(text);
             text.fontSize = size;
             text.alignment = align;
             text.color = Color.white;
@@ -185,6 +196,13 @@ namespace OPTCGTrainer
             var cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
             return RectTransformUtility.RectangleContainsScreenPoint(rt, screenPoint, cam);
         }
+    }
+
+    /// Il materiale di una scritta nostra: si distrugge insieme a lei (Look.WhiteFace).
+    class OwnMaterial : MonoBehaviour
+    {
+        internal Material material;
+        void OnDestroy() { if (material != null) Destroy(material); }
     }
 
     // passando sopra il pulsante si ingrandisce un poco, e torna giù quando esci. Sopra un pulsante più piccolo che sta

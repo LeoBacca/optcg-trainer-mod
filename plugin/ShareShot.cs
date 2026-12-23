@@ -529,7 +529,7 @@ namespace OPTCGTrainer
         {
             var t = Child<TextMeshProUGUI>(parent, "Text", x, y, w, h);
             if (font != null) t.font = font.font;
-            t.fontMaterial.SetColor(ShaderUtilities.ID_FaceColor, Color.white);
+            Look.WhiteFace(t);
             t.text = text;
             t.fontSize = size;
             t.fontStyle = FontStyles.Bold;

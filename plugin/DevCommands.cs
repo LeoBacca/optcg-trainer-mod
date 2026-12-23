@@ -22,7 +22,13 @@
 //   coachui <today|stats|setup|close>  apre (o chiude) la pagina dell'Event Coach su quella scheda
 //   tap <x> <y>           un clic vero in quel punto (in alto a sinistra, come "buttons"): va a chi lo prenderebbe col mouse
 //   hover <x> <y>         il mouse entra in quel punto (per i riquadri che seguono il mouse); "hover off" esce
-//   mats                  quanti materiali ci sono in memoria (per vedere che le pagine rifatte non li accumulano)
+//   perf                  stampa e azzera: fotogramma più lungo, massimo e media di ogni pezzo della mod, scatti (FrameWatch.cs)
+//   perf library|libclose|libstate|rows <file>|state|matches|mem   apre (e cronometra) o chiude l'elenco dei replay, a che punto è, le
+//                         sue righe in un file; quanto ci mettono lo stato del coach e le partite; la memoria
+//   perf stall <ms> | perf focus on|off   ferma il sim apposta; finge la finestra in primo piano (per le righe di FrameWatch)
+//   ranked [new]          una lobby privata con il timer sarebbe ladder o private? (dipende dal programma OPBounty: Match.cs)
+//   clip [slow <ms>|old on|off|age <s>|room <codice>]   l'incolla del codice di OPBounty, con gli appunti finti (PasteCode.cs)
+//   mats [nomi]           quanti materiali ci sono in memoria, e i nomi più ripetuti (per vedere che le pagine rifatte non li accumulano)
 //   fonts                 i font TextMeshPro caricati (e se hanno un grassetto vero)
 //   kids <nome>           i figli dell'oggetto con quel nome (anche spenti): acceso o no, componenti, dove stanno
 //   canvases              tutti i canvas: modo, ordine, attivo, percorso
@@ -168,7 +174,9 @@ namespace OPTCGTrainer
                     return CoachUi.IsOpen ? "pagina aperta: " + arg : "pagina non aperta (il menu non è pronto?)";
                 case "tap": return Tap(arg, false);
                 case "drag": return Tap(arg, false, drag: true);
-                case "mats": return "materiali in memoria: " + Resources.FindObjectsOfTypeAll<Material>().Length;
+                case "mats":
+                    var mats = Resources.FindObjectsOfTypeAll<Material>();
+                    return "materiali in memoria: " + mats.Length + (arg == "" ? "" : "\n" + string.Join("\n", mats.GroupBy(m => m.name).OrderByDescending(g => g.Count()).Take(12).Select(g => g.Count() + "  " + g.Key)));
                 case "fonts":
                     return string.Join("\n", Resources.FindObjectsOfTypeAll<TMP_FontAsset>().Select(f => $"{f.name} · bold={(f.fontWeightTable != null && f.fontWeightTable.Length > 7 && f.fontWeightTable[7].regularTypeface != null ? f.fontWeightTable[7].regularTypeface.name : "-")} boldSpacing={f.boldSpacing}"));
                 case "hover": return Tap(arg, true);
