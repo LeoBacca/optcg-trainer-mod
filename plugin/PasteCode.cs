@@ -41,13 +41,13 @@ namespace OPTCGTrainer
             if (!noSequence)
             {
                 try { Watch(); }
-                catch (Exception e) // non è Windows, o non del tutto (Wine): come prima della 0.8.2, ma solo quando serve
+                catch (Exception e) // non è Windows, o non del tutto (Wine): si legge come prima della 0.8.2, lì non c'è niente da aspettare
                 {
                     noSequence = true;
-                    Plugin.Log.LogInfo("appunti: si leggono solo con la schermata Private aperta (" + e.Message + ")");
+                    Plugin.Log.LogInfo("appunti: letti dal sim ogni mezzo secondo (" + e.Message + ")");
                 }
             }
-            if (noSequence && (seen == null || PrivateOpen())) Found(UnityClipboard(), Time.realtimeSinceStartup, seen == null);
+            if (noSequence) Found(UnityClipboard(), Time.realtimeSinceStartup, seen == null);
 
             if (pending == null) return;
             if (Time.realtimeSinceStartup - pendingSince > Lifetime) { pending = null; return; }
@@ -56,7 +56,7 @@ namespace OPTCGTrainer
             // il codice della stanza creata da me (Copy Room ID, da mandare a un amico) non va nel campo per entrare
             if (pending == host.joinCode || pending == MyRoomId?.GetValue(host) as string) { pending = null; return; }
             // si aspetta che il giocatore apra la schermata Private (il codice resta pronto per 5 minuti)
-            if (!PrivateOpen()) return;
+            if (!host.go_IPAddress.activeInHierarchy) return;
 
             host.tmp_IPAddress.text = pending;
             pending = null;
@@ -103,8 +103,6 @@ namespace OPTCGTrainer
             if (host == null) host = Object.FindAnyObjectByType<HostJoinScript>();
             return host != null && host.go_IPAddress != null && host.tmp_IPAddress != null;
         }
-
-        static bool PrivateOpen() => FindHost() && host.go_IPAddress.activeInHierarchy;
 
         /// La mod si blocca (ProGate): da sbloccata, quello che c'è negli appunti vale come vecchio (come all'avvio).
         internal static void Off()
