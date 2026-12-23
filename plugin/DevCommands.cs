@@ -132,6 +132,7 @@ namespace OPTCGTrainer
             string cmd = sp < 0 ? line : line.Substring(0, sp), arg = sp < 0 ? "" : line.Substring(sp + 1).Trim();
             switch (cmd)
             {
+                case "perf": return FrameWatch.Perf(arg);
                 case "clip": return PasteCode.Command(arg);
                 case "scene": return SceneManager.GetActiveScene().name;
                 case "buttons": return Buttons();

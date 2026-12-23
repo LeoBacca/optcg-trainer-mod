@@ -6,6 +6,7 @@
 //   multiplayer      il codice della stanza di OPBounty messo da solo nel campo di Private (PasteCode.cs)
 //   Event Coach      un piano di partite per un torneo: Setup da Settings, Today e Stats, il riquadro in Private, la riga a fine
 //                    partita (CoachUi.cs e le altre Coach*.cs; i calcoli in Coach.cs, i file in CoachStore.cs e CoachFiles.cs)
+//   blocchi          se il sim resta fermo, una riga nel log dice per quanto e perché (FrameWatch.cs)
 //   sim aggiornato   la mod torna da sola quando il patcher di Batsu riapre il sim nuovo (SimUpdate.cs)
 //   blocco           senza un account Pro collegato resta solo il pulsante del menu, con un avviso (ProGate.cs, la regola in ProRule.cs)
 // Non cambia le regole né la rete del sim: aggiunge interfaccia, legge il log, scrive solo file suoi (Store.cs).
@@ -188,6 +189,7 @@ namespace OPTCGTrainer
             WindowBeforeFocus = Config.Bind("Game", "WindowBeforeFocus", "", "Used by the mod: the window to go back to when Focus mode is turned off. Leave it empty.");
             PasteOPBountyCode = Config.Bind("Multiplayer", "PasteOPBountyCode", true, "When the OPBounty program copies a room code for you (PLEASE PASTE LOBBY CODE), put it in the Join field of the Private screen by itself. You still press Join.");
             DevCommands.Init();
+            FrameWatch.Init();
             // prima di tutto il resto: se una versione nuova del sim rompe la mod, l'aggiornamento che la ripara si trova lo stesso
             try { Updater.Init(); } catch (Exception e) { Log.LogWarning("aggiornamenti: " + e.Message); }
             CheckHooks();
@@ -239,10 +241,14 @@ namespace OPTCGTrainer
             }
         }
 
+        void OnApplicationFocus(bool on) => FrameWatch.Focus(on);
+
         void Update()
         {
+            FrameWatch.Frame();
             for (int i = 0; i < Ticks.Length; i++)
             {
+                double from = FrameWatch.Now;
                 try
                 {
                     var (_, tick, off) = Ticks[i];
@@ -256,6 +262,7 @@ namespace OPTCGTrainer
                     if (text != lastError[i] || Time.frameCount % 600 == 0) Log.LogError(Ticks[i].name + ": " + text);
                     lastError[i] = text;
                 }
+                FrameWatch.Piece(i, Ticks[i].name, FrameWatch.Now - from);
             }
         }
 

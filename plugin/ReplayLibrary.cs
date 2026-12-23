@@ -1105,6 +1105,18 @@ namespace OPTCGTrainer
             catch (Exception) { return null; }
         }
 
+#if DEVTOOLS
+        internal static string PerfState() => $"aperto {Visible}, lettura {(scan == null ? "ferma" : scan.Done + "/" + scan.Total + (live ? " dal vivo" : ""))}, righe {allEntries.Count}, sullo schermo {drawnRows.Count}, pagine {PageCount()}, in alto «{(statsText != null ? statsText.text : null)}», in basso «{(footerText != null ? footerText.text : null)}», leader {distinctLeaders.Count}, shared {allEntries.Count(e => e.isShared)}, stato «{statusMessage}»";
+
+        internal static string PerfRows(string file)
+        {
+            File.WriteAllLines(file, allEntries.Select(e => string.Join("|", e.fileName, e.path, e.id, e.sha256, e.siteReplayId, e.localCopies.Count, e.date.ToString("o"), e.hasTime, e.fromSharedDir,
+                e.isSolo, e.hasNotes, e.isShared, e.result, e.turns, e.first, e.myLeader, e.oppLeader, e.myLeaderDisplay, e.oppLeaderDisplay, e.myName, e.oppName, e.kind, e.format))
+                .Concat(distinctLeaders));
+            return allEntries.Count + " righe in " + file;
+        }
+#endif
+
         // ---- Formatting & UI helpers ----
 
         static string FormatLeaderRich(string display, string code)
