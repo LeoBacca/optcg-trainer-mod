@@ -165,7 +165,7 @@ namespace OPTCGTrainer
             });
         }
 
-        /// A ogni fotogramma (Plugin.Update): i risultati della lettura, 25 per volta (ognuno può salvare un file).
+        /// A ogni fotogramma (Plugin.Update): i risultati della lettura, per pochi millisecondi (ognuno può salvare un file).
         internal static void Tick()
         {
             if (job != null && job.IsCompleted)
@@ -177,7 +177,8 @@ namespace OPTCGTrainer
                 if (results.Count == 0) Version++;
             }
             if (results.Count == 0) return;
-            for (int n = 0; n < 25 && results.Count > 0; n++)
+            var clock = Stopwatch.StartNew();
+            while (results.Count > 0 && clock.ElapsedMilliseconds < 8)
             {
                 var d = results.Dequeue();
                 if (d.error != null) Plugin.Log.LogWarning($"coach: log non letto ({d.name}): {d.error}");
