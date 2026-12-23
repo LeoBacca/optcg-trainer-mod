@@ -202,7 +202,6 @@ namespace OPTCGTrainer
                 Store.ForgetMatch(m);
                 return;
             }
-            try { journal.Checkpoint(); } catch (Exception) { /* già chiuso: il file sul disco è quello che c'è */ }
             Register(game, journal, Restarting ? "spezzata da un turno rifatto" : "abbandonata");
         }
 
@@ -221,7 +220,6 @@ namespace OPTCGTrainer
             if (goneTried == m.id) return; // un tentativo solo per partita: se la copia del log non riesce, ci pensa Abandon uscendo
             goneTried = m.id;
             double from = FrameWatch.Now;
-            try { journal.Checkpoint(); } catch (Exception) { /* già chiuso: il file sul disco è quello che c'è */ }
             Register(game, journal, "senza fine (avversario uscito o connessione saltata)");
             FrameWatch.Hook("avversario uscito", from);
         }
@@ -234,7 +232,8 @@ namespace OPTCGTrainer
             var backup = Path.Combine(Store.Logs, Path.GetFileName(source));
             try
             {
-                // il sim può tenere ancora il file aperto in scrittura: si legge in condivisione
+                // il sim può tenere ancora il file aperto in scrittura: si legge in condivisione. Le righe ci sono tutte: Append le passa
+                // a Windows una per una (journal.Checkpoint le forza anche sul disco, che qui non serve e può fermare il sim per secondi)
                 using (var from = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (var to = new FileStream(backup, FileMode.Create, FileAccess.Write))
                     from.CopyTo(to);
