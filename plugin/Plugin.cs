@@ -188,7 +188,6 @@ namespace OPTCGTrainer
             site = Config.Bind("Site", "Url", "https://optcgtrainer.com", "The OPTCG Trainer website the mod links to and uploads games to.");
             FocusMode = Config.Bind("Game", "FocusMode", false, "Focus mode: during a game, hide everything except the board, the choices, Back to Main and Concede.");
             RightClickDraw = Config.Bind("Game", "RightClickDraw", true, "Hold right-click during a match to draw on the board. Left-click clears the drawing.");
-            TournamentMode = Config.Bind("Game", "TournamentMode", false, "Tournament Mode: during a game, from the opening of the board to the return to the menu, the mod shows nothing and does nothing on the board, like OPTCGSim without the mod. Games are still saved and uploaded.");
             FocusFullscreen = Config.Bind("Game", "FocusFullscreen", true, "Focus mode also turns the window into full screen (like F11 in a browser). Turning Focus mode off brings the window back.");
             CheckUpdates = Config.Bind("Updates", "Check", true, "When OPTCGSim starts, ask GitHub if there's a newer OPTCG Trainer. Off: no updates at all.");
             AutoUpdate = Config.Bind("Updates", "AutoUpdate", true, "Install a newer OPTCG Trainer by itself: the mod downloads only its own file, checks it and puts it in place, and the next start of OPTCGSim uses it. Off: the line above the OPTCG TRAINER button offers it, and nothing is downloaded until you click.");
@@ -196,9 +195,11 @@ namespace OPTCGTrainer
             WindowBeforeFocus = Config.Bind("Game", "WindowBeforeFocus", "", "Used by the mod: the window to go back to when Focus mode is turned off. Leave it empty.");
             PasteOPBountyCode = Config.Bind("Multiplayer", "PasteOPBountyCode", true, "When the OPBounty program copies a room code for you (PLEASE PASTE LOBBY CODE), put it in the Join field of the Private screen by itself. You still press Join.");
             DevCommands.Init();
-            FrameWatch.Init();
-            // prima di tutto il resto: se una versione nuova del sim rompe la mod, l'aggiornamento che la ripara si trova lo stesso
+            // prima di tutto il resto: se una versione nuova del sim rompe la mod, l'aggiornamento che la ripara si trova lo stesso.
+            // Le cose nuove di Awake vanno sempre sotto questa riga
             try { Updater.Init(); } catch (Exception e) { Log.LogWarning("aggiornamenti: " + e.Message); }
+            TournamentMode = Config.Bind("Game", "TournamentMode", false, "Tournament Mode: during a game, from the opening of the board to the return to the menu, the mod shows nothing and does nothing on the board, like OPTCGSim without the mod. Games are still saved and uploaded.");
+            Watch(FrameWatch.Init);
             CheckHooks();
             LoadLogo();
             Patch();
@@ -248,11 +249,21 @@ namespace OPTCGTrainer
             }
         }
 
-        void OnApplicationFocus(bool on) => FrameWatch.Focus(on);
+        // il cronometro dei fermi è solo un aiuto: se in una versione nuova del sim va in errore si spegne, e il resto gira come sempre
+        static bool watching = true;
+        static void Watch(Action a)
+        {
+            if (!watching) return;
+            try { a(); }
+            catch (Exception e) { watching = false; Log.LogWarning("cronometro dei fermi spento: " + e.Message); }
+        }
+
+        static readonly Action frame = () => FrameWatch.Frame();
+        void OnApplicationFocus(bool on) => Watch(() => FrameWatch.Focus(on));
 
         void Update()
         {
-            FrameWatch.Frame();
+            Watch(frame);
             for (int i = 0; i < Ticks.Length; i++)
             {
                 double from = FrameWatch.Start();
