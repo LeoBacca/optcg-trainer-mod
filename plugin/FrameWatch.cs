@@ -128,6 +128,7 @@ namespace OPTCGTrainer
                 case "rows": return ReplayLibrary.PerfRows(arg.Substring(4).Trim());
                 case "mem":
                     return "memoria gestita: " + (GC.GetTotalMemory(false) / 1048576) + " MB, oggetti Unity: " + Resources.FindObjectsOfTypeAll<UnityEngine.Object>().Length;
+                case "slowscan": LogScan.Slow = int.Parse(word[1], CultureInfo.InvariantCulture); return "ogni log aspetta " + LogScan.Slow + " ms";
                 case "focus": fakeFocus = word.Length > 1 && word[1] == "on"; return "primo piano finto: " + fakeFocus;
                 case "stall": System.Threading.Thread.Sleep(int.Parse(word[1], CultureInfo.InvariantCulture)); return "fermo per " + Took();
             }

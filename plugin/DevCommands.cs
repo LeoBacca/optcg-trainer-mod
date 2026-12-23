@@ -28,6 +28,7 @@
 //   perf                  stampa e azzera: fotogramma più lungo, massimo e media di ogni pezzo della mod, scatti (FrameWatch.cs)
 //   perf library|libclose|libstate|rows <file>|state|matches|mem   apre (e cronometra) o chiude l'elenco dei replay, a che punto è, le
 //                         sue righe in un file; quanto ci mettono lo stato del coach e le partite; la memoria
+//   perf slowscan <ms>    la lettura dell'elenco dei replay aspetta dopo ogni log (0 = normale)
 //   perf stall <ms> | perf focus on|off   ferma il sim apposta; finge la finestra in primo piano (per le righe di FrameWatch)
 //   ranked [new]          una lobby privata con il timer sarebbe ladder o private? (dipende dal programma OPBounty: Match.cs)
 //   clip [slow <ms>|old on|off|age <s>|room <codice>]   l'incolla del codice di OPBounty, con gli appunti finti (PasteCode.cs)

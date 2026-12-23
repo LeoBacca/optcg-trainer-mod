@@ -50,6 +50,7 @@ namespace OPTCGTrainer
         // sale se cambia LogFacts o come si legge; dentro c'è anche la versione del riassunto (GameLog.Summarize)
         const int Version = 1000 + GameSummary.Current;
         static LogIndexFile memory;
+        static bool unsaved; // c'è qualcosa che sul disco non c'è ancora: se il salvataggio non riesce ci riprova anche la lettura dopo
 
         readonly List<(string path, bool isShared)> dirs;
         readonly string notesDir, indexPath;
@@ -58,7 +59,7 @@ namespace OPTCGTrainer
         readonly Stopwatch sinceSave = Stopwatch.StartNew();
         volatile bool stop;
         volatile int done, total;
-        bool changed;
+        bool saveFailed;
         Task task;
 
         internal LogScan(List<(string path, bool isShared)> dirs, string notesDir, string indexPath)
@@ -67,6 +68,10 @@ namespace OPTCGTrainer
             this.notesDir = notesDir;
             this.indexPath = indexPath;
         }
+
+#if DEVTOOLS
+        internal static int Slow; // per le prove: quanto aspettare dopo ogni log (telecomando, "perf slowscan <ms>")
+#endif
 
         internal int Done => done;
         internal int Total => total;        // 0 finché non si sa quanti sono
@@ -82,9 +87,7 @@ namespace OPTCGTrainer
         {
             try { Scan(); }
             catch (Exception e) { problems.Enqueue("lettura dell'elenco: " + e); }
-            // le ultime lette, anche se ci si è fermati a metà
-            try { if (changed) Save(); }
-            catch (Exception e) { problems.Enqueue("replay-index.json non salvato: " + e.Message); }
+            if (unsaved) Save(); // le ultime lette, anche se ci si è fermati a metà
         }
 
         void Scan()
@@ -126,7 +129,7 @@ namespace OPTCGTrainer
                 }
                 catch (Exception e) { problems.Enqueue("cartella non letta, " + path + ": " + e.Message); }
             }
-            foreach (var gone in memory.logs.Keys.Where(p => !seenFiles.Contains(p)).ToList()) { memory.logs.Remove(gone); changed = true; }
+            foreach (var gone in memory.logs.Keys.Where(p => !seenFiles.Contains(p)).ToList()) { memory.logs.Remove(gone); unsaved = true; }
 
             foreach (var row in games.Values) row.date = GameDate(row.file);
             total = games.Count;
@@ -141,15 +144,23 @@ namespace OPTCGTrainer
                 }
                 catch (Exception e) { problems.Enqueue("log saltato, " + row.file.Name + ": " + e.Message); }
                 done++;
-                if (changed && sinceSave.Elapsed.TotalSeconds > 5) Save(); // se il sim si chiude a metà non si ricomincia da capo
+#if DEVTOOLS
+                if (Slow > 0) System.Threading.Thread.Sleep(Slow);
+#endif
+                if (unsaved && sinceSave.Elapsed.TotalSeconds > 5) Save(); // se il sim si chiude a metà non si ricomincia da capo
             }
         }
 
+        // Disco pieno, un antivirus, un altro sim che scrive lo stesso file: l'elenco va avanti lo stesso, è solo una memoria
         void Save()
         {
-            changed = false;
             sinceSave.Restart();
-            Store.Save(indexPath, memory);
+            try { Store.Save(indexPath, memory); unsaved = false; }
+            catch (Exception e)
+            {
+                if (!saveFailed) problems.Enqueue("replay-index.json non salvato: " + e.Message);
+                saveFailed = true;
+            }
         }
 
         static bool Partial(FileInfo f) => f.Name.EndsWith(".partial.log", StringComparison.OrdinalIgnoreCase);
@@ -168,7 +179,7 @@ namespace OPTCGTrainer
             facts.size = size;
             facts.ticks = ticks;
             memory.logs[file.FullName] = facts;
-            changed = true;
+            unsaved = true;
             return facts;
         }
 
