@@ -60,6 +60,7 @@ namespace OPTCGTrainer
         public int Lines;                // righe del file
         public int Winner;               // dalla riga END (1, 2) o 0
         public string EndReason;
+        public bool HasMoves;            // c'è almeno una mossa: se no non c'è niente da rivedere (ReplayRoom.Open la rifiuta, l'elenco non la mostra)
         public string Version;           // RZ1|HDR|<versione>
         public readonly List<int> HalfStarts = new List<int>();   // la prima battuta di ogni mezzo turno (indice 0 = mezzo turno 1)
 
@@ -82,12 +83,12 @@ namespace OPTCGTrainer
             return log;
         }
 
-        /// Solo nomi, leader e vincitore: per l'elenco dei replay, che di ogni log non deve rifare tutte le battute.
+        /// Solo nomi, leader, vincitore e se ci sono mosse: per l'elenco dei replay, che di ogni log non deve rifare tutte le battute.
         public static ReplayLog Header(IEnumerable<string> lines)
         {
             var log = new ReplayLog();
             foreach (var line in lines)
-                if (line.StartsWith("RZ1|PLY|", StringComparison.Ordinal) || line.StartsWith("RZ1|END|", StringComparison.Ordinal)) ParseLine(line, log);
+                if (!log.HasMoves || line.StartsWith("RZ1|PLY|", StringComparison.Ordinal) || line.StartsWith("RZ1|END|", StringComparison.Ordinal)) ParseLine(line, log);
             return log;
         }
 
@@ -144,6 +145,7 @@ namespace OPTCGTrainer
             }
             // una mossa: 14 campi (dalla IID1 c'è il numero della copia; i log senza non si possono rifare)
             if (f.Length < 14 || !int.TryParse(f[1], out _)) return new ReplayEvent { kind = ReplayKind.Other };
+            log.HasMoves = true;
             return new ReplayEvent
             {
                 kind = ReplayKind.Move, player = N(f[2]), card = f[3], oz = N(f[4]), os = N(f[5]), dz = N(f[6]), ds = N(f[7]),

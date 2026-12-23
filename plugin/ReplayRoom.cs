@@ -96,7 +96,7 @@ namespace OPTCGTrainer
                 return "Open the main menu before selecting a replay.";
             if (g.e_CurrentState != GameplayState.MainMenu || g.Lps_Players.Count > 0) return "Return to the main menu first (current state: " + g.e_CurrentState + ")";
             var parsed = ReplayLog.Parse(File.ReadAllText(path));
-            if (!parsed.Events.Any(e => e.kind == ReplayKind.Move)) return "This file has no recorded moves. Older logs may not support playback.";
+            if (!parsed.HasMoves) return "This file has no recorded moves. Older logs may not support playback.";
             game = g; log = parsed; logPath = path;
             model = new ReplayModel(log);
             Active = true; // prima di qualsiasi chiamata al sim: da qui la guardia è accesa

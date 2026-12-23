@@ -24,6 +24,7 @@ namespace OPTCGTrainer
         public int turns, first;
         public string kind, format;     // kind: null = multiplayer, non si sa se queue o private
         public bool solo;
+        public bool moves;              // c'è almeno una mossa (ReplayLog.HasMoves)
     }
 
     sealed class LogIndexFile
@@ -48,7 +49,7 @@ namespace OPTCGTrainer
     sealed class LogScan
     {
         // sale se cambia LogFacts o come si legge; dentro c'è anche la versione del riassunto (GameLog.Summarize)
-        const int Version = 1000 + GameSummary.Current;
+        const int Version = 2000 + GameSummary.Current;
         static LogIndexFile memory;
         static bool unsaved; // c'è qualcosa che sul disco non c'è ancora: se il salvataggio non riesce ci riprova anche la lettura dopo
 
@@ -139,8 +140,12 @@ namespace OPTCGTrainer
                 try
                 {
                     row.facts = Facts(row.file);
-                    row.hasNotes = HasNotes(row.facts.hash);
-                    rows.Enqueue(row);
+                    // il sim lascia in AutoSaved anche log di due righe («Quits!» nel menu): non c'è niente da rivedere, niente riga
+                    if (row.facts.moves)
+                    {
+                        row.hasNotes = HasNotes(row.facts.hash);
+                        rows.Enqueue(row);
+                    }
                 }
                 catch (Exception e) { problems.Enqueue("log saltato, " + row.file.Name + ": " + e.Message); }
                 done++;
@@ -222,6 +227,7 @@ namespace OPTCGTrainer
                 kind = !string.IsNullOrEmpty(s.kind) ? s.kind : s.ladderMatch > 0 ? "ladder" : solo ? "solo" : null,
                 format = s.format,
                 solo = solo,
+                moves = head.HasMoves,
             };
         }
 
