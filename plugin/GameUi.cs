@@ -37,6 +37,9 @@ namespace OPTCGTrainer
 
         /// Si sta giocando (il tavolo è aperto): CoachSync non calcola lo stato in partita.
         internal static bool InGame { get; private set; }
+        /// Tournament Mode, in partita: la mod non mostra niente e non fa niente sul tavolo, come se non ci fosse. La partita si registra
+        /// lo stesso. Vale dal tavolo che si apre al ritorno al menu, YOU WIN / YOU LOSE compreso.
+        internal static bool Quiet => InGame && Plugin.TournamentMode.Value;
         internal static GameplayLogicScript Game => game;
         static TextMeshProUGUI endStatus, panelTitle, panelFooter;
         static TMP_InputField input;
@@ -49,7 +52,7 @@ namespace OPTCGTrainer
             new Dictionary<GameObject, (float, bool, bool, bool)>();
 
         /// Si sta scrivendo una nota: il sim non deve leggere i tasti (H ordina la mano, T il trash).
-        internal static bool Typing => panel != null && panel.activeInHierarchy && input != null && input.isFocused;
+        internal static bool Typing => !Quiet && panel != null && panel.activeInHierarchy && input != null && input.isFocused;
 
         /// La mod si blocca (ProGate, nel menu principale): via tutto quello che sta nella schermata di gioco. Da sbloccata Tick lo rifà.
         internal static void Off()
@@ -83,6 +86,8 @@ namespace OPTCGTrainer
                 return;
             }
             Match.Track(game);
+            if (!inGame) wasInGame = false;
+            if (Quiet) { TickQuiet(); return; }
             if (inGame) Knowledge.Track(game);
             if (inGame && noteButton == null) Build();
             if (noteButton == null) return;
@@ -133,6 +138,24 @@ namespace OPTCGTrainer
                 else if (ShareShot.Hiding) panel.SetActive(false); // lo scatto lo chiude: non deve finire nella foto
             }
             else if (inGame && Plugin.FocusMode.Value && Input.GetKeyDown(KeyCode.Escape)) ToggleFocus(); // Esc esce da Focus mode
+        }
+
+        // Tournament Mode: via tutto (c'è già qualcosa solo se la partita prima era normale); resta quello che non si vede
+        static void TickQuiet()
+        {
+            if (!wasInGame)
+            {
+                wasInGame = true;
+                CoachUi.Close();
+                Plugin.Log.LogInfo("Tournament Mode: in questa partita la mod non si vede");
+            }
+            generation = Match.Generation;
+            openWhenReady = false;
+            ClosePanel();
+            foreach (var go in new[] { noteButton, focusButton, endBox, ShareShot.Button }) if (go != null && go.activeSelf) go.SetActive(false);
+            ApplyFocus(false);
+            var match = Match.ForGame(game);
+            if (match != null && !match.Finished && OpponentLost(game)) Match.OpponentGone(game);
         }
 
         // ---- costruzione ----
@@ -704,7 +727,7 @@ namespace OPTCGTrainer
         /// true se il punto dello schermo (in pixel, dal basso a sinistra come Input.mousePosition) è sopra la mod.
         internal static bool Over(Vector2 p)
         {
-            if (noteButton == null) return false;
+            if (noteButton == null || Quiet) return false;
             // gira a ogni fotogramma: solo i riquadri, che contengono già tutto il resto (il logo sta dentro endBox)
             return Look.Contains(noteButton.transform as RectTransform, p) || Look.Contains(focusButton.transform as RectTransform, p)
                 || (endBox != null && Look.Contains(endBox.transform as RectTransform, p)) || (panel != null && Look.Contains(panel.transform as RectTransform, p))

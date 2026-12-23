@@ -7,6 +7,7 @@
 //   click <scritta>       preme il pulsante con quella scritta (uguale, se no che la contiene)
 //   fields                i GameObject pubblici di GameplayLogicScript: acceso o spento, dove stanno sullo schermo
 //   show|hide <campo>     accende o spegne un GameObject di GameplayLogicScript, es. "show go_ChatBox" (in Solo v Self la chat è spenta)
+//   tournament on|off     Tournament Mode senza passare da Settings (anche a metà partita)
 //   ours                  gli oggetti della mod accesi adesso
 //   call <metodo>         chiama un metodo senza argomenti di GameplayLogicScript (es. Concede)
 //   press <oggetto>       preme il pulsante sull'oggetto con quel nome (o un suo figlio)
@@ -211,6 +212,7 @@ namespace OPTCGTrainer
                     var pts = new Vector2[coords.Length / 2];
                     for (int i = 0; i < pts.Length; i++) pts[i] = new Vector2(float.Parse(coords[i * 2], CultureInfo.InvariantCulture), float.Parse(coords[i * 2 + 1], CultureInfo.InvariantCulture));
                     return BoardDraw.DevDraw(pts);
+                case "tournament": Plugin.TournamentMode.Value = arg == "on"; return "TournamentMode=" + Plugin.TournamentMode.Value;
                 case "account": return AccountCmd(arg);
                 case "pro":
                     if (arg == "check") ProGate.CheckNow();

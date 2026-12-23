@@ -2,7 +2,7 @@
 //   - tieni premuto il tasto destro in partita e trascina per disegnare sul tavolo (puoi fare più tratti di fila);
 //   - un clic col tasto sinistro da qualsiasi parte cancella tutto, senza mai bloccare il clic sul gioco;
 //   - un clic veloce col tasto destro su un DON (senza trascinare) continua a mettere/togliere gli spazi tra i DON;
-//   - in Settings (a sinistra, sotto Resolution) c'è la casella «Right-click draw» per accenderlo o spegnerlo.
+//   - in Settings c'è la casella «Right-click draw» per accenderlo o spegnerlo (SettingsToggles.cs); con Tournament Mode non c'è.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -89,44 +89,28 @@ namespace OPTCGTrainer
         static int generation = -1;
         static MethodInfo refreshDon;
 
-        // impostazione in Settings
-        static HostJoinScript host;
-        static float nextHostLook;
-        static GameObject settingsToggleObj;
-        static Toggle settingsToggle;
-        static TextMeshProUGUI settingsHint;
-        static bool settingsShown;
-
         /// True quando siamo in partita con il disegno acceso: intercettiamo il tasto destro di Batsu e
         /// lasciamo passare lo spazio sui DON solo se si rilascia senza trascinare.
         internal static bool InterceptRightClick =>
-            GameUi.InGame && Plugin.RightClickDraw != null && Plugin.RightClickDraw.Value;
+            GameUi.InGame && !GameUi.Quiet && Plugin.RightClickDraw != null && Plugin.RightClickDraw.Value;
 
         internal static int StrokeCount => strokes.Count;
 
-        internal static void Tick()
-        {
-            TickSettings();
-            TickGame();
-        }
-
-        /// La mod si blocca (ProGate): via il disegno e la casella in Settings. Da sbloccata Tick li rifà.
+        /// La mod si blocca (ProGate): via il disegno. Da sbloccata Tick lo rifà.
         internal static void Off()
         {
             Clear();
             CancelPress();
-            foreach (var go in new[] { overlay, settingsToggleObj, settingsHint != null ? settingsHint.gameObject : null }) if (go != null) UnityEngine.Object.Destroy(go);
+            if (overlay != null) UnityEngine.Object.Destroy(overlay);
             overlay = null;
-            host = null;
         }
 
         // ---- disegno in partita ----
 
-        static void TickGame()
+        internal static void Tick()
         {
             var game = GameUi.Game;
-            bool enabled = Plugin.RightClickDraw != null && Plugin.RightClickDraw.Value;
-            if (!GameUi.InGame || game == null || !enabled)
+            if (game == null || !InterceptRightClick)
             {
                 CancelPress();
                 if (strokes.Count > 0) Clear();
@@ -291,145 +275,13 @@ namespace OPTCGTrainer
             refreshDon?.Invoke(g, null);
         }
 
-        // ---- casella ON/OFF in Settings (colonna sinistra, sotto Resolution) ----
-
-        static void TickSettings()
-        {
-            if (host == null)
-            {
-                if (Time.realtimeSinceStartup < nextHostLook) return;
-                nextHostLook = Time.realtimeSinceStartup + 1f;
-                host = UnityEngine.Object.FindAnyObjectByType<HostJoinScript>(FindObjectsInactive.Include);
-                settingsToggleObj = null;
-                settingsToggle = null;
-                settingsHint = null;
-                settingsShown = false;
-                if (host == null) return;
-            }
-
-            var canvas = host.go_SettingsCanvas;
-            bool open = canvas != null && canvas.activeInHierarchy;
-            if (open && settingsToggleObj == null) BuildSettingsToggle(canvas);
-            if (settingsToggleObj != null && open != settingsShown)
-            {
-                settingsShown = open;
-                if (open)
-                {
-                    if (settingsToggle != null && Plugin.RightClickDraw != null)
-                        settingsToggle.SetIsOnWithoutNotify(Plugin.RightClickDraw.Value);
-                    PlaceSettingsToggle(canvas);
-                }
-            }
-        }
-
-        static void BuildSettingsToggle(GameObject canvas)
-        {
-            try
-            {
-                // Mai prendere il Toggle interno al menu a tendina Resolution (TMP_Dropdown): cerchiamo una vera casella di Settings.
-                GameObject template = host.go_AutoDraw;
-                if (template == null)
-                {
-                    foreach (var t in canvas.GetComponentsInChildren<Toggle>(true))
-                    {
-                        if (t.GetComponentInParent<TMP_Dropdown>(true) != null || t.GetComponentInParent<Dropdown>(true) != null) continue;
-                        template = t.gameObject;
-                        break;
-                    }
-                }
-                if (template == null) return;
-
-                settingsToggleObj = Look.SafeCopy(template, canvas.transform);
-                settingsToggleObj.name = "OPTCGTrainerRightClickDraw";
-
-                settingsToggle = settingsToggleObj.GetComponent<Toggle>();
-                if (settingsToggle == null) { UnityEngine.Object.Destroy(settingsToggleObj); settingsToggleObj = null; return; }
-                settingsToggle.onValueChanged = new Toggle.ToggleEvent();
-                settingsToggle.SetIsOnWithoutNotify(Plugin.RightClickDraw.Value);
-                settingsToggle.onValueChanged.AddListener(on =>
-                {
-                    Plugin.RightClickDraw.Value = on;
-                    if (!on) { Clear(); CancelPress(); }
-                    Plugin.Log.LogInfo("Right-click draw " + (on ? "acceso" : "spento"));
-                });
-
-                var uiText = settingsToggleObj.GetComponentInChildren<Text>(true);
-                if (uiText != null)
-                {
-                    uiText.text = "Right-click draw";
-                    uiText.horizontalOverflow = HorizontalWrapMode.Overflow;
-                    uiText.verticalOverflow = VerticalWrapMode.Overflow;
-                }
-                var tmp = settingsToggleObj.GetComponentInChildren<TMP_Text>(true);
-                if (tmp != null)
-                {
-                    tmp.text = "Right-click draw";
-                    tmp.textWrappingMode = TextWrappingModes.NoWrap;
-                }
-
-                // piccola spiegazione sotto la casella (figlia del canvas, così non eredita l'eventuale scala della casella)
-                var font = host.go_Settings != null ? host.go_Settings.GetComponentInChildren<TMP_Text>(true) : null;
-                settingsHint = Look.NewText(canvas.transform, font, "OPTCGTrainerRightClickDrawHint", 15, TextAlignmentOptions.TopLeft);
-                settingsHint.text = "Hold right-click in a match to draw.\nLeft-click clears.";
-                settingsHint.color = new Color(1f, 0.96f, 0.88f, 0.95f);
-                settingsHint.outlineWidth = 0.2f;
-                settingsHint.outlineColor = new Color32(55, 25, 0, 200);
-                settingsHint.textWrappingMode = TextWrappingModes.Normal;
-                settingsHint.enableAutoSizing = false;
-
-                PlaceSettingsToggle(canvas);
-                Plugin.Log.LogInfo("casella Right-click draw aggiunta in Settings");
-            }
-            catch (Exception e)
-            {
-                Plugin.Log.LogWarning("casella Right-click draw non aggiunta: " + e.Message);
-                if (settingsToggleObj != null) UnityEngine.Object.Destroy(settingsToggleObj);
-                if (settingsHint != null) UnityEngine.Object.Destroy(settingsHint.gameObject);
-                settingsToggleObj = null;
-                settingsToggle = null;
-                settingsHint = null;
-            }
-        }
-
-        static void PlaceSettingsToggle(GameObject canvas)
-        {
-            if (settingsToggleObj == null || host == null || host.go_SettingsBackButton == null) return;
-            var resolution = canvas.GetComponentInChildren<TMP_Dropdown>(true);
-            if (resolution == null) return;
-            Canvas.ForceUpdateCanvases();
-            var res = (RectTransform)resolution.transform;
-            var resLocal = (Vector2)canvas.transform.InverseTransformPoint(res.TransformPoint(res.rect.center));
-            float k = ((RectTransform)host.go_SettingsBackButton.transform).rect.height / 110f;
-
-            var rt = (RectTransform)settingsToggleObj.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
-            rt.pivot = new Vector2(0f, 0.5f);
-            float leftX = resLocal.x - 110f * k;
-            // sotto Resolution; dalla 1.46b lì c'è «Quick Target Exclusions», e allora sotto all'ultima cosa di Batsu in quella colonna
-            float last = canvas.transform.Cast<Transform>().Where(t => t.gameObject.activeSelf && !t.name.StartsWith("OPTCGTrainer"))
-                .Select(t => Look.In((RectTransform)canvas.transform, t.gameObject))
-                .Where(r => r.xMin < leftX + 220f * k && r.xMax > leftX && r.yMax < resLocal.y).Select(r => r.yMin).DefaultIfEmpty(resLocal.y).Min();
-            float toggleY = Mathf.Min(resLocal.y - 108f * k, last - 34f * k);
-            rt.anchoredPosition = new Vector2(leftX, toggleY);
-
-            if (settingsHint != null)
-            {
-                var hrt = settingsHint.rectTransform;
-                hrt.anchorMin = hrt.anchorMax = new Vector2(0.5f, 0.5f);
-                hrt.pivot = new Vector2(0f, 1f);
-                hrt.anchoredPosition = new Vector2(leftX, toggleY - 26f * k);
-                hrt.sizeDelta = new Vector2(270f * k, 56f * k);
-                settingsHint.fontSize = 15f * k;
-            }
-        }
-
 #if DEVTOOLS
         // Solo per le prove automatiche (DevCommands): simula uno scarabocchio a coordinate schermo (origine in alto) o un clic sinistro.
         internal static string DevDraw(Vector2[] screenTopOrigin)
         {
             var game = GameUi.Game;
             if (!GameUi.InGame || game == null) return "not in game";
-            if (!Plugin.RightClickDraw.Value) return "disabled";
+            if (!InterceptRightClick) return "disabled"; // la stessa domanda che si fa per il tasto destro vero
             if (overlay == null) EnsureOverlay(game);
             if (overlay == null) return "no overlay";
             overlay.SetActive(true);

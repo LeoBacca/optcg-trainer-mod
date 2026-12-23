@@ -1,5 +1,6 @@
 // OPTCG Trainer — mod per OPTCGSim. Porta OPTCG Trainer dentro il sim:
 //   menu principale  il pulsante OPTCG TRAINER (MenuButton.cs)
+//   torneo           con Tournament Mode acceso in partita la mod non si vede (GameUi.Quiet, la casella in SettingsToggles.cs)
 //   in partita       Add note, Focus mode, a fine partita "apri su OPTCG Trainer" (GameUi.cs, Match.cs)
 //   sito             collegamento dell'account e caricamento di log e note (Account.cs, docs/site-api.md)
 //   aggiornamenti    quando su GitHub c'è una release nuova la mod si aggiorna da sola; lo dice la riga sopra il pulsante (Updater.cs)
@@ -30,7 +31,7 @@ namespace OPTCGTrainer
         internal static ManualLogSource Log;
         internal static Plugin Instance;
         internal static Sprite LogoSprite;
-        internal static ConfigEntry<bool> FocusMode, FocusFullscreen, CheckUpdates, AutoUpdate, PasteOPBountyCode, RightClickDraw;
+        internal static ConfigEntry<bool> FocusMode, FocusFullscreen, CheckUpdates, AutoUpdate, PasteOPBountyCode, RightClickDraw, TournamentMode;
         internal static ConfigEntry<string> WindowBeforeFocus, WrongUpdate;
         static ConfigEntry<string> site;
         internal static string SiteUrlOverride;
@@ -42,7 +43,7 @@ namespace OPTCGTrainer
         static readonly (string name, Action tick, Action off)[] Ticks =
         {
             ("menu", MenuButton.FollowSource, null), ("pro", ProGate.Tick, null), ("telecomando", DevCommands.Tick, null),
-            ("partita", GameUi.Tick, GameUi.Off), ("disegno", BoardDraw.Tick, BoardDraw.Off),
+            ("partita", GameUi.Tick, GameUi.Off), ("disegno", BoardDraw.Tick, BoardDraw.Off), ("caselle", SettingsToggles.Tick, SettingsToggles.Off),
             ("incolla", PasteCode.Tick, PasteCode.Off), ("coach", CoachStore.Tick, () => { }), ("schermate del coach", CoachUi.Tick, CoachUi.Off),
             ("coach sul sito", CoachSync.Tick, () => { }), ("replay room", ReplayRoom.Tick, ReplayLibrary.Off),
         };
@@ -187,6 +188,7 @@ namespace OPTCGTrainer
             site = Config.Bind("Site", "Url", "https://optcgtrainer.com", "The OPTCG Trainer website the mod links to and uploads games to.");
             FocusMode = Config.Bind("Game", "FocusMode", false, "Focus mode: during a game, hide everything except the board, the choices, Back to Main and Concede.");
             RightClickDraw = Config.Bind("Game", "RightClickDraw", true, "Hold right-click during a match to draw on the board. Left-click clears the drawing.");
+            TournamentMode = Config.Bind("Game", "TournamentMode", false, "Tournament Mode: during a game, from the opening of the board to the return to the menu, the mod shows nothing and does nothing on the board, like OPTCGSim without the mod. Games are still saved and uploaded.");
             FocusFullscreen = Config.Bind("Game", "FocusFullscreen", true, "Focus mode also turns the window into full screen (like F11 in a browser). Turning Focus mode off brings the window back.");
             CheckUpdates = Config.Bind("Updates", "Check", true, "When OPTCGSim starts, ask GitHub if there's a newer OPTCG Trainer. Off: no updates at all.");
             AutoUpdate = Config.Bind("Updates", "AutoUpdate", true, "Install a newer OPTCG Trainer by itself: the mod downloads only its own file, checks it and puts it in place, and the next start of OPTCGSim uses it. Off: the line above the OPTCG TRAINER button offers it, and nothing is downloaded until you click.");
@@ -309,6 +311,7 @@ namespace OPTCGTrainer
         // Sotto, se su GitHub c'è una versione nuova, la si offre qui: il pulsante OPTCG TRAINER (con la sua riga) può mancare.
         void OnGUI()
         {
+            if (GameUi.Quiet) return; // Tournament Mode: in partita niente scritte
             bool menuMissing = MenuButton.Instance == null && !GameUi.InGame && !ReplayRoom.Active;
             if (missingHooks == 0 && !menuMissing) return;
             float scale = Screen.height / 1080f;

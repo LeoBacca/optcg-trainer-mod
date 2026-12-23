@@ -70,6 +70,9 @@ No log, no chat. Press **Esc** or *Exit focus mode* to go back. It stays on for 
 
 ![Focus mode](docs/images/focus.jpg)
 
+**Tournament Mode.** Sharing your screen in a tournament? Turn it on in *Settings*: during games, until you're back in the menu, you see
+plain OPTCGSim with nothing of the mod. Your games are still saved, uploaded and counted by the Event Coach.
+
 **A picture to share.** The camera icon in the bottom-right corner saves a picture made for Discord or your coach:
 the board, plus what a screenshot doesn't show — both trashes, the cards you put at the bottom of your deck, and the cards
 you know are in your opponent's hand. Copies of the same card are stacked with a number. It goes to *Pictures › OPTCG Trainer*.
