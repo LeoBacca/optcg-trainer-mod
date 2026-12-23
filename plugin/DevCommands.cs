@@ -133,6 +133,7 @@ namespace OPTCGTrainer
             switch (cmd)
             {
                 case "perf": return FrameWatch.Perf(arg);
+                case "ranked": return Match.TestRanked(UnityEngine.Object.FindAnyObjectByType<GameplayLogicScript>(), arg == "new");
                 case "clip": return PasteCode.Command(arg);
                 case "scene": return SceneManager.GetActiveScene().name;
                 case "buttons": return Buttons();

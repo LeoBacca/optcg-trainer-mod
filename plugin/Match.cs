@@ -10,6 +10,7 @@
 //                                       → il pezzo di prima si carica solo se ha delle note, per non riempire il sito
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using HarmonyLib;
 
 namespace OPTCGTrainer
@@ -83,11 +84,14 @@ namespace OPTCGTrainer
         static void Describe(GameplayLogicScript game, MatchFile m)
         {
             int ladder = OPBMatchManager.ActiveServerMatchNo;
+            bool looking = false;
             bool solo = game.e_GameStyle == GameStyle.SoloVSelf;
             // quando la rete si chiude (l'avversario esce, o si torna al menu) il sim rimette Solo v Self prima di buttare via il
             // log: una partita multiplayer resta multiplayer (fino alla 0.4.1 diventava "Solo v Self" e per il coach non contava)
             if (solo && m.matchKind != null && m.matchKind != "solo") return;
-            bool ranked = ladder > 0 || (!solo && game.isPrivate && game.isTimerLobby && OPBountyOpen(m));
+            bool open = ladder <= 0 && !solo && game.isPrivate && game.isTimerLobby && OPBountyOpen(m, out looking);
+            if (looking) return; // la risposta arriva tra un attimo: intanto il tipo resta quello di prima
+            bool ranked = ladder > 0 || open;
             string kind = solo ? "solo" : ranked ? "ladder" : game.isPrivate ? "private" : "queue";
             if (kind == m.matchKind && (kind != "ladder" || m.ladderMatch == ladder)) return;
             m.matchKind = kind;
@@ -98,22 +102,57 @@ namespace OPTCGTrainer
 
         static string openFor;   // la partita durante la quale il programma OPBounty è stato visto aperto (se poi lo chiudi, vale lo stesso)
         static float nextLook;
+        static Task<bool> look;
 
-        // il programma OPBounty è aperto? Si guarda al più ogni 5 secondi, e solo per le lobby private con il timer
-        static bool OPBountyOpen(MatchFile m)
+        // il programma OPBounty è aperto? Si guarda al più ogni 5 secondi, e solo per le lobby private con il timer. In un altro
+        // thread, perché l'elenco dei programmi aperti costa 20 ms e più (looking: non si sa ancora)
+        static bool OPBountyOpen(MatchFile m, out bool looking)
         {
+            looking = false;
             if (openFor == m.id) return true;
-            if (UnityEngine.Time.realtimeSinceStartup < nextLook) return false;
-            nextLook = UnityEngine.Time.realtimeSinceStartup + 5f;
+            if (look == null)
+            {
+                if (UnityEngine.Time.realtimeSinceStartup < nextLook) return false;
+                nextLook = UnityEngine.Time.realtimeSinceStartup + 5f;
+                look = Task.Run(OPBountyRunning);
+            }
+            looking = !look.IsCompleted;
+            if (looking) return false;
+            if (look.Result) openFor = m.id;
+            look = null;
+            return openFor == m.id;
+        }
+
+        static bool OPBountyRunning()
+        {
             try
             {
                 var found = System.Diagnostics.Process.GetProcessesByName("OPBounty");
                 foreach (var p in found) p.Dispose();
-                if (found.Length > 0) openFor = m.id;
+                return found.Length > 0;
             }
-            catch (Exception) { /* non si riesce a guardare i programmi aperti: resta una lobby privata */ }
-            return openFor == m.id;
+            catch (Exception) { return false; } // non si riesce a guardare i programmi aperti: resta una lobby privata
         }
+
+#if DEVTOOLS
+        static MatchFile tested;
+
+        /// Telecomando, "ranked [new]": che tipo sarebbe adesso una lobby privata con il timer (il gioco torna subito com'era).
+        internal static string TestRanked(GameplayLogicScript game, bool fresh)
+        {
+            if (fresh || tested == null) { tested = new MatchFile { id = Guid.NewGuid().ToString("N") }; nextLook = 0; }
+            var before = (game.e_GameStyle, game.isPrivate, game.isTimerLobby);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            try
+            {
+                foreach (GameStyle style in Enum.GetValues(typeof(GameStyle))) if (style != GameStyle.SoloVSelf) { game.e_GameStyle = style; break; }
+                game.isPrivate = game.isTimerLobby = true;
+                Describe(game, tested);
+            }
+            finally { (game.e_GameStyle, game.isPrivate, game.isTimerLobby) = before; }
+            return $"{tested.matchKind ?? "non si sa ancora"}, {clock.Elapsed.TotalMilliseconds:0.0} ms";
+        }
+#endif
 
         // il nome della coda come lo vede il giocatore (dalle traduzioni del sim: Button.Nationals = "OP18", Button.Western = "Standard"…)
         internal static string FormatName(GameplayLogicScript game, MultiplayerStyle? style = null)
